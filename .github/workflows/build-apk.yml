@@ -50,7 +50,14 @@ jobs:
         run: yes | "${ANDROID_HOME}/cmdline-tools/latest/bin/sdkmanager" --licenses > /dev/null 2>&1 || true
 
       - name: Build Debug APK
-        run: gradle assembleDebug --no-daemon
+        shell: bash
+        run: |
+          set -o pipefail
+          gradle assembleDebug --no-daemon --console=plain 2>&1 | tee build.log || {
+            echo "================ ERROR SUMMARY ================"
+            grep -nE "^e: |FAILURE:|What went wrong:|Caused by:|Execution failed|Could not " -A 6 build.log | tail -n 60 || tail -n 60 build.log
+            exit 1
+          }
 
       - name: Upload APK artifact
         uses: actions/upload-artifact@v4
