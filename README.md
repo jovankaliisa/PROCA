@@ -1,40 +1,21 @@
-# PROCA Admin Dashboard — Module 01
+# Proca MDM Android App (Kotlin + Jetpack Compose)
 
-Next.js App Router + Tailwind CSS v4 + Supabase SSR.
+Managed student launcher and Android Device Owner client for **PROCA**, connected to Supabase (`https://lidditmzydhtdkjjdhxz.supabase.co`).
 
-## Included
+## Build APK Using GitHub (No Android Studio Needed!)
+1. Create a new GitHub repository (public or private) on your phone browser.
+2. Upload the contents of this `ProcaMDM` folder (including `.github/workflows/build-apk.yml`) to the repository.
+3. Open the **Actions** tab on GitHub — the **Build Proca MDM APK** workflow will run automatically (or tap **Run workflow**).
+4. Once finished (~2 minutes), tap the completed workflow run and download **ProcaMDM-debug-apk** (`app-debug.apk`) straight to your phone!
 
-- PROCA dark cyber-tech responsive dashboard with light/dark toggle.
-- School-scoped overview metrics.
-- Navigation for overview, app whitelisting, content filtering, student management, and device branding.
-- Supabase browser/server clients using `@supabase/ssr`.
-- Session refresh proxy using `auth.getClaims()`.
-- Realtime subscription to school-filtered `device_policies` changes.
-- Policy editor UI scaffold. Controls intentionally remain disabled until a device and its policy exist.
+## Testing Safely on Your Personal Phone (No Factory Reset Needed)
+- Installing `app-debug.apk` directly on your phone runs in **Test Mode** (`Device Owner = false`).
+- It **will NOT lock you out** of your phone, **will NOT suspend your personal apps**, and **will NOT disable factory reset or back navigation**.
+- Tap the school logo **5 times** on the login or home screen anytime to open **Admin Diagnostics** and tap **Exit Test Mode** (default PIN: `123456`).
 
-## Setup
-
-1. Copy `.env.example` to `.env.local`.
-2. Set `NEXT_PUBLIC_SUPABASE_URL` and `NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY`.
-3. Run `npm install`.
-4. Run `npm run dev`.
-
-## Important implementation notes
-
-- The browser only receives the Supabase publishable key. Never put a service-role or secret key in `NEXT_PUBLIC_*`.
-- RLS is the authorization boundary. The dashboard filters queries by school for clarity, but database policies enforce access.
-- Device policies are per-device in the current schema. The dashboard does not invent a device or write a policy without an enrolled device.
-- The Windows agent must not use an administrator publishable key as device authentication. Implement a separate enrollment credential exchange and server-side policy endpoint before agent deployment.
-- Do not enable destructive Windows lockdown behavior (custom shell, hotkey suppression, process termination) until device recovery, signed policy validation, offline-safe rollback, and admin break-glass paths are implemented.
-- The student directory, domain editor, app rule editor, and branding upload workflow are UI placeholders for subsequent implementation phases.
-
-## Authentication setup
-
-- Email/password sign-in uses Supabase Auth.
-- Microsoft sign-in uses the Supabase `azure` OAuth provider. Configure Microsoft Entra ID as an Azure provider in Supabase Auth and add the local and production callback URLs to the provider configuration.
-- Add `/auth/callback` to the allowed redirect URLs in Supabase Auth.
-- Configure the Microsoft provider's client ID and secret in Supabase Dashboard; never put the secret in browser environment variables.
-
-## Repository integration
-
-This is a generated starter package, not a commit to the GitHub repository. Inspect the current repository structure before merging these files.
+## Full School Deployment (Dedicated School Devices)
+On a clean/factory-reset school device (before adding a Google account), grant Device Owner privileges via ADB for full Managed Chrome restrictions and app lock:
+```bash
+adb install app-debug.apk
+adb shell dpm set-device-owner com.proca.mdm/.admin.ProcaDeviceAdminReceiver
+```

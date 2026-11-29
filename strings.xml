@@ -1,0 +1,7 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="app_name">Proca MDM</string>
+    <string name="device_admin_desc">Enforces school app allowlist, Managed Chrome profile restrictions, and remote lock/logout commands.</string>
+    <string name="trace_service_label">Proca Chrome &amp; App Trace Guard</string>
+    <string name="trace_service_desc">Enforces admin Chrome URL restrictions and records school browsing traces for safety compliance.</string>
+</resources>
