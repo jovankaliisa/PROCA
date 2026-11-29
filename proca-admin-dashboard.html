@@ -4,11 +4,13 @@
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
   <title>PROCA Admin Dashboard</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=JetBrains+Mono:wght@400;500&family=Plus+Jakarta+Sans:wght@400;500;600;700;800&display=swap" rel="stylesheet" />
   <style>
     :root {
       --navy-950: #061734;
       --navy-900: #0a2248;
-      --navy-850: #0e2d5c;
       --blue-600: #1b6ef3;
       --blue-700: #1558c7;
       --bg: #eef3f9;
@@ -22,48 +24,78 @@
       --purple: #7c3aed;
     }
     * { box-sizing: border-box; }
-    body {
+    html, body {
       margin: 0;
+      padding: 0;
+      max-width: 100vw;
+      overflow-x: hidden;
       font-family: "Plus Jakarta Sans", system-ui, -apple-system, "Segoe UI", sans-serif;
       background: var(--bg);
       color: var(--text);
+    }
+    body {
       min-height: 100vh;
       display: flex;
     }
 
+    /* BACKDROP FOR MOBILE DRAWER */
+    .sidebar-backdrop {
+      display: none;
+      position: fixed;
+      inset: 0;
+      background: rgba(6, 23, 52, 0.56);
+      backdrop-filter: blur(2px);
+      z-index: 70;
+    }
+    .sidebar-backdrop.open { display: block; }
+
     /* LEFT SIDEBAR */
     .sidebar {
-      width: 248px;
+      width: 252px;
       background: linear-gradient(180deg, #061838 0%, #092149 100%);
       color: #cbd5e1;
       display: flex;
       flex-direction: column;
       justify-content: space-between;
       flex-shrink: 0;
-      transition: width .2s ease;
+      transition: width .2s ease, transform .22s cubic-bezier(0.16, 1, 0.3, 1);
+      z-index: 80;
     }
     .sidebar.collapsed { width: 74px; }
     .sidebar.collapsed .hide-col { display: none; }
     .brand-box {
-      padding: 20px 18px 16px;
-      text-align: center;
+      padding: 18px 16px 14px;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 10px;
       border-bottom: 1px solid rgba(255,255,255,0.08);
     }
+    .brand-inner { display: flex; align-items: center; gap: 11px; margin: 0 auto; flex-direction: column; text-align: center; }
+    .sidebar.collapsed .brand-inner { flex-direction: row; }
     .brand-crest {
-      width: 48px; height: 48px; margin: 0 auto 8px;
+      width: 44px; height: 44px;
       border-radius: 12px; background: rgba(255,255,255,0.08);
+      border: 1px solid rgba(255,255,255,0.12);
       display: flex; align-items: center; justify-content: center;
+      flex-shrink: 0;
     }
-    .brand-name { font-size: 20px; font-weight: 800; color: #fff; letter-spacing: .04em; }
+    .brand-name { font-size: 19px; font-weight: 800; color: #fff; letter-spacing: .04em; line-height: 1.1; }
     .brand-tag { font-size: 11px; color: #93c5fd; margin-top: 2px; }
+    .mobile-close-btn {
+      display: none;
+      width: 34px; height: 34px; border-radius: 8px;
+      border: 1px solid rgba(255,255,255,0.18); background: rgba(255,255,255,0.08);
+      color: #fff; align-items: center; justify-content: center; cursor: pointer;
+    }
 
-    .nav { padding: 10px 10px; display: flex; flex-direction: column; gap: 2px; overflow-y: auto; flex: 1; }
+    .nav { padding: 10px; display: flex; flex-direction: column; gap: 2px; overflow-y: auto; flex: 1; }
     .nav-btn {
       width: 100%; border: 0; background: transparent; color: #cbd5e1;
-      padding: 9px 12px; border-radius: 8px; font-size: 13px; font-weight: 500;
+      padding: 9px 12px; border-radius: 9px; font-size: 13px; font-weight: 500;
       display: flex; align-items: center; justify-content: space-between; gap: 10px;
       cursor: pointer; text-align: left; font-family: inherit;
-      transition: background .15s, color .15s;
+      transition: background .15s, color .15s; min-height: 38px;
     }
     .nav-btn:hover { background: rgba(255,255,255,0.08); color: #fff; }
     .nav-btn.active {
@@ -88,26 +120,28 @@
     .ver { font-size: 11px; color: #94a3b8; margin-top: 6px; }
 
     /* MAIN SHELL */
-    .main-col { flex: 1; min-width: 0; display: flex; flex-direction: column; }
+    .main-col { flex: 1; min-width: 0; width: 100%; display: flex; flex-direction: column; }
     .topbar {
       background: #fff; border-bottom: 1px solid var(--border);
-      padding: 12px 24px;
-      display: flex; align-items: center; justify-content: space-between; gap: 16px; flex-wrap: wrap;
+      padding: 12px 22px;
+      display: flex; align-items: center; justify-content: space-between; gap: 12px; flex-wrap: wrap;
+      position: sticky; top: 0; z-index: 40;
     }
-    .top-left { display: flex; align-items: center; gap: 16px; }
+    .top-left { display: flex; align-items: center; gap: 12px; min-width: 0; flex: 1; }
     .icon-btn {
-      width: 36px; height: 36px; border-radius: 8px; border: 1px solid var(--border);
+      width: 38px; height: 38px; border-radius: 9px; border: 1px solid var(--border);
       background: #fff; color: #334155; display: inline-flex; align-items: center; justify-content: center;
-      cursor: pointer; position: relative;
+      cursor: pointer; position: relative; flex-shrink: 0;
     }
     .icon-btn:hover { background: #f8fafc; }
-    .top-title { font-size: 20px; font-weight: 700; margin: 0; color: #0b2242; }
-    .top-sub { font-size: 12px; color: var(--muted); margin: 0; }
-    .top-right { display: flex; align-items: center; gap: 12px; flex-wrap: wrap; }
+    .title-wrap { min-width: 0; }
+    .top-title { font-size: 18px; font-weight: 700; margin: 0; color: #0b2242; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+    .top-sub { font-size: 12px; color: var(--muted); margin: 0; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+    .top-right { display: flex; align-items: center; gap: 10px; flex-wrap: wrap; }
     .school-select {
-      padding: 8px 12px; border-radius: 8px; border: 1px solid var(--border);
-      background: #f8fafc; font-size: 13px; font-weight: 600; color: #0b2242;
-      font-family: inherit; cursor: pointer;
+      padding: 7px 10px; border-radius: 9px; border: 1px solid var(--border);
+      background: #f8fafc; font-size: 12.5px; font-weight: 600; color: #0b2242;
+      font-family: inherit; cursor: pointer; max-width: 190px; min-height: 38px;
     }
     .badge-count {
       position: absolute; top: -5px; right: -5px;
@@ -115,56 +149,57 @@
       width: 18px; height: 18px; border-radius: 99px; display: flex; align-items: center; justify-content: center;
     }
     .user-chip {
-      display: flex; align-items: center; gap: 10px; padding: 4px 10px;
+      display: flex; align-items: center; gap: 8px; padding: 4px 10px 4px 5px;
       border-radius: 10px; border: 1px solid var(--border); background: #fff; cursor: pointer;
+      min-height: 38px;
     }
     .avatar {
-      width: 32px; height: 32px; border-radius: 99px;
+      width: 30px; height: 30px; border-radius: 99px;
       background: linear-gradient(135deg, #1d63ed, #0b2242);
-      color: #fff; font-size: 12px; font-weight: 700; display: flex; align-items: center; justify-content: center;
+      color: #fff; font-size: 11px; font-weight: 700; display: flex; align-items: center; justify-content: center;
+      flex-shrink: 0;
     }
 
     /* VIEWPORT CONTENT */
-    .content { padding: 22px 24px; flex: 1; display: grid; gap: 20px; align-content: start; }
+    .content { padding: 20px 22px; flex: 1; display: grid; gap: 18px; align-content: start; width: 100%; }
 
-    /* 4 KPI CARDS */
+    /* 4 HIGH-END KPI CARDS WITH SPARKLINES */
     .kpi-grid { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 16px; }
-    @media (max-width: 1100px) { .kpi-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
-    @media (max-width: 600px) { .kpi-grid { grid-template-columns: 1fr; } }
-
     .kpi {
-      border-radius: 14px; padding: 18px 20px; color: #fff;
-      display: flex; align-items: center; gap: 16px;
-      box-shadow: 0 8px 20px rgba(15, 23, 42, 0.08);
-      cursor: pointer; transition: transform .15s;
+      border-radius: 14px; padding: 18px 18px; color: #fff; position: relative; overflow: hidden;
+      display: flex; align-items: center; gap: 14px;
+      box-shadow: 0 10px 24px rgba(15, 23, 42, 0.1);
+      cursor: pointer; transition: transform .15s, box-shadow .15s;
     }
-    .kpi:hover { transform: translateY(-2px); }
-    .kpi.blue { background: linear-gradient(135deg, #1e6df2 0%, #1552cc 100%); }
-    .kpi.green { background: linear-gradient(135deg, #22c55e 0%, #16a34a 100%); }
+    .kpi:hover { transform: translateY(-2px); box-shadow: 0 14px 28px rgba(15, 23, 42, 0.14); }
+    .kpi.blue { background: linear-gradient(135deg, #2563eb 0%, #1d4ed8 100%); }
+    .kpi.green { background: linear-gradient(135deg, #22c55e 0%, #15803d 100%); }
     .kpi.purple { background: linear-gradient(135deg, #8b5cf6 0%, #6d28d9 100%); }
     .kpi.amber { background: linear-gradient(135deg, #fbbf24 0%, #d97706 100%); }
+    .kpi-spark {
+      position: absolute; right: 0; bottom: 0; width: 110px; height: 48px; opacity: 0.25; pointer-events: none;
+    }
     .kpi-icon {
-      width: 52px; height: 52px; border-radius: 99px;
+      width: 48px; height: 48px; border-radius: 99px;
       background: rgba(255,255,255,0.2); display: flex; align-items: center; justify-content: center; flex-shrink: 0;
     }
-    .kpi-label { font-size: 13px; font-weight: 500; opacity: .95; }
-    .kpi-val { font-size: 30px; font-weight: 800; line-height: 1.1; margin: 2px 0; font-variant-numeric: tabular-nums; }
-    .kpi-sub { font-size: 12px; opacity: .9; }
+    .kpi-label { font-size: 12.5px; font-weight: 600; opacity: .95; }
+    .kpi-val { font-size: 28px; font-weight: 800; line-height: 1.1; margin: 2px 0; font-variant-numeric: tabular-nums; }
+    .kpi-sub { font-size: 11.5px; opacity: .92; }
 
     /* CARDS & GRIDS */
     .mid-grid { display: grid; grid-template-columns: 1.35fr 1fr 0.95fr; gap: 18px; }
     .bot-grid { display: grid; grid-template-columns: 1.15fr 1fr 1fr; gap: 18px; }
-    .grid2 { display: grid; grid-template-columns: repeat(auto-fit, minmax(320px, 1fr)); gap: 18px; }
-    @media (max-width: 1180px) { .mid-grid, .bot-grid { grid-template-columns: 1fr; } }
+    .grid2 { display: grid; grid-template-columns: repeat(auto-fit, minmax(280px, 1fr)); gap: 18px; }
 
     .card {
       background: var(--card); border: 1px solid var(--border);
-      border-radius: 14px; padding: 18px 20px;
-      box-shadow: 0 2px 8px rgba(15, 23, 42, 0.03);
+      border-radius: 14px; padding: 18px 18px; min-width: 0;
+      box-shadow: 0 2px 10px rgba(15, 23, 42, 0.03);
     }
     .card-head {
-      display: flex; align-items: center; justify-content: space-between; gap: 12px;
-      margin-bottom: 14px;
+      display: flex; align-items: center; justify-content: space-between; gap: 10px;
+      margin-bottom: 14px; flex-wrap: wrap;
     }
     .card-title { font-size: 15px; font-weight: 700; color: #0b2242; display: flex; align-items: center; gap: 8px; margin: 0; }
     .link-btn {
@@ -174,25 +209,25 @@
     .link-btn:hover { text-decoration: underline; }
 
     /* QUICK ACTION TILES */
-    .qa-grid { display: grid; grid-template-columns: repeat(3, 1fr); gap: 10px; }
+    .qa-grid { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 10px; }
     .qa-tile {
-      border: 0; border-radius: 12px; padding: 16px 10px;
+      border: 0; border-radius: 12px; padding: 14px 8px;
       display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 8px;
       font-size: 12px; font-weight: 600; cursor: pointer; text-align: center;
-      transition: transform .12s, filter .12s; font-family: inherit;
+      transition: transform .12s, filter .12s; font-family: inherit; min-height: 82px;
     }
     .qa-tile:hover { transform: translateY(-2px); filter: brightness(.97); }
-    .qa-blue { background: #e0edff; color: #1552cc; }
+    .qa-blue { background: #e8f1ff; color: #1552cc; }
     .qa-green { background: #dcfce7; color: #15803d; }
     .qa-purple { background: #ede9fe; color: #6d28d9; }
     .qa-amber { background: #fef3c7; color: #b45309; }
-    .qa-cyan { background: #cffafe; color: #0e7490; }
+    .qa-cyan { background: #dff8fc; color: #0e7490; }
     .qa-rose { background: #fee2e2; color: #b91c1c; }
 
-    /* ACTIVITY LIST */
-    .act-list { display: grid; gap: 12px; }
+    /* ACTIVITY TIMELINE */
+    .act-list { display: grid; gap: 12px; position: relative; }
     .act-item { display: flex; align-items: flex-start; gap: 10px; font-size: 12.5px; }
-    .act-dot { width: 8px; height: 8px; border-radius: 99px; margin-top: 5px; flex-shrink: 0; }
+    .act-dot { width: 9px; height: 9px; border-radius: 99px; margin-top: 4px; flex-shrink: 0; box-shadow: 0 0 0 3px #f8fafc; }
     .act-title { font-weight: 600; color: #0f172a; }
     .act-meta { color: var(--muted); font-size: 11.5px; }
 
@@ -200,44 +235,48 @@
     .qs-list { display: grid; gap: 8px; }
     .qs-row {
       width: 100%; border: 1px solid #f1f5f9; background: #f8fafc;
-      border-radius: 10px; padding: 10px 12px;
+      border-radius: 10px; padding: 10px 12px; min-height: 42px;
       display: flex; align-items: center; justify-content: space-between;
       font-size: 13px; font-weight: 500; color: #1e293b; cursor: pointer; font-family: inherit;
     }
     .qs-row:hover { background: #eff6ff; border-color: #bfdbfe; }
 
-    /* BUTTONS, FORMS & TABLES */
+    /* POLICY STATUS SPLIT */
+    .policy-split { display: grid; grid-template-columns: 1fr 1.2fr; gap: 14px; align-items: center; }
+
+    /* BUTTONS, FORMS & RESPONSIVE TABLES */
     .btn {
       padding: 8px 14px; border-radius: 8px; border: 0; font-size: 13px; font-weight: 600;
-      cursor: pointer; font-family: inherit; display: inline-flex; align-items: center; gap: 6px;
-      background: var(--blue-600); color: #fff;
+      cursor: pointer; font-family: inherit; display: inline-flex; align-items: center; justify-content: center; gap: 6px;
+      background: var(--blue-600); color: #fff; min-height: 38px; white-space: nowrap;
     }
     .btn:hover { background: var(--blue-700); }
     .btn.sec { background: #f1f5f9; color: #0f172a; border: 1px solid var(--border); }
     .btn.sec:hover { background: #e2e8f0; }
     .btn.green { background: var(--green); color: #fff; }
     .btn.red { background: var(--red); color: #fff; }
-    .btn.sm { padding: 5px 10px; font-size: 12px; }
+    .btn.sm { padding: 6px 10px; font-size: 12px; min-height: 32px; }
 
     label { display: block; font-size: 12px; font-weight: 600; color: #334155; margin-bottom: 5px; }
     input[type=text], input[type=email], input[type=password], input[type=url], input[type=number], select, textarea {
-      width: 100%; padding: 8px 11px; border: 1px solid #cbd5e1; border-radius: 8px;
-      font-size: 13px; font-family: inherit; background: #fff;
+      width: 100%; padding: 9px 11px; border: 1px solid #cbd5e1; border-radius: 8px;
+      font-size: 13px; font-family: inherit; background: #fff; min-height: 38px;
     }
-    .form-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(190px, 1fr)); gap: 12px; }
+    .form-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(180px, 1fr)); gap: 12px; }
 
-    table { width: 100%; border-collapse: collapse; font-size: 13px; }
-    th { text-align: left; font-size: 12px; color: var(--muted); border-bottom: 1px solid var(--border); padding: 9px 8px; }
+    .table-wrap { width: 100%; overflow-x: auto; -webkit-overflow-scrolling: touch; }
+    table { width: 100%; min-width: 540px; border-collapse: collapse; font-size: 13px; }
+    th { text-align: left; font-size: 12px; color: var(--muted); border-bottom: 1px solid var(--border); padding: 9px 8px; white-space: nowrap; }
     td { padding: 10px 8px; border-bottom: 1px solid #f1f5f9; vertical-align: middle; }
-    .mono { font-family: ui-monospace, Menlo, monospace; font-size: 12px; }
-    .pill { display: inline-block; padding: 2px 9px; border-radius: 99px; font-size: 11px; font-weight: 600; }
+    .mono { font-family: "JetBrains Mono", ui-monospace, Menlo, monospace; font-size: 12px; }
+    .pill { display: inline-block; padding: 3px 9px; border-radius: 99px; font-size: 11px; font-weight: 600; white-space: nowrap; }
     .pill.ok { background: #dcfce7; color: #166534; }
     .pill.warn { background: #fef3c7; color: #92400e; }
     .pill.bad { background: #fee2e2; color: #991b1b; }
     .pill.info { background: #dbeafe; color: #1e40af; }
 
     .toast {
-      position: fixed; right: 20px; bottom: 20px; z-index: 60;
+      position: fixed; right: 16px; bottom: 16px; left: auto; max-width: calc(100vw - 32px); z-index: 90;
       background: #0b2242; color: #fff; padding: 12px 16px; border-radius: 10px;
       font-size: 13px; box-shadow: 0 12px 28px rgba(0,0,0,0.22);
       display: none; align-items: center; gap: 12px;
@@ -246,26 +285,70 @@
 
     .footer {
       background: #fff; border-top: 1px solid var(--border);
-      padding: 12px 24px; font-size: 12px; color: var(--muted);
-      display: flex; justify-content: space-between; align-items: center; flex-wrap: wrap; gap: 10px;
+      padding: 12px 22px; font-size: 12px; color: var(--muted);
+      display: flex; justify-content: space-between; align-items: center; flex-wrap: wrap; gap: 8px;
+    }
+
+    /* TABLET & MOBILE RESPONSIVE BREAKPOINTS */
+    @media (max-width: 1180px) {
+      .kpi-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+      .mid-grid, .bot-grid { grid-template-columns: 1fr; }
+    }
+    @media (max-width: 960px) {
+      .sidebar {
+        position: fixed;
+        top: 0;
+        left: 0;
+        bottom: 0;
+        width: 268px !important;
+        transform: translateX(-100%);
+        box-shadow: 12px 0 32px rgba(6, 23, 52, 0.35);
+      }
+      .sidebar.mobile-open {
+        transform: translateX(0);
+      }
+      .sidebar .hide-col { display: block !important; }
+      .mobile-close-btn { display: inline-flex; }
+      .brand-inner { flex-direction: row; margin: 0; text-align: left; }
+    }
+    @media (max-width: 640px) {
+      .topbar { padding: 10px 14px; }
+      .content { padding: 14px; gap: 14px; }
+      .top-title { font-size: 16px; }
+      .top-sub { display: none; }
+      .top-right { width: 100%; justify-content: space-between; }
+      .school-select { flex: 1; max-width: none; }
+      .user-text { display: none; }
+      .kpi-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 10px; }
+      .kpi { padding: 14px 12px; gap: 10px; }
+      .kpi-icon { width: 38px; height: 38px; }
+      .kpi-val { font-size: 22px; }
+      .qa-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+      .policy-split { grid-template-columns: 1fr; text-align: center; }
+      .footer { padding: 12px 14px; font-size: 11px; }
     }
   </style>
 </head>
 <body>
-  <!-- LEFT NAVIGATION SIDEBAR -->
+  <div id="sidebar-backdrop" class="sidebar-backdrop" onclick="closeMobileDrawer()"></div>
+
+  <!-- LEFT NAVIGATION SIDEBAR / MOBILE DRAWER -->
   <aside class="sidebar" id="sidebar">
     <div>
       <div class="brand-box">
-        <div class="brand-crest">
-          <svg width="28" height="28" viewBox="0 0 24 24" fill="none" stroke="#FBBF24" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
-            <path d="M22 10v6M2 10l10-5 10 5-10 5z"/>
-            <path d="M6 12v5c3 3 9 3 12 0v-5"/>
-          </svg>
+        <div class="brand-inner">
+          <div class="brand-crest">
+            <svg width="26" height="26" viewBox="0 0 24 24" fill="none" stroke="#FBBF24" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+              <path d="M22 10v6M2 10l10-5 10 5-10 5z"/>
+              <path d="M6 12v5c3 3 9 3 12 0v-5"/>
+            </svg>
+          </div>
+          <div class="hide-col">
+            <div class="brand-name">PROCA</div>
+            <div class="brand-tag">Secure. Manage. Educate.</div>
+          </div>
         </div>
-        <div class="hide-col">
-          <div class="brand-name">PROCA</div>
-          <div class="brand-tag">Secure. Manage. Educate.</div>
-        </div>
+        <button type="button" class="mobile-close-btn" onclick="closeMobileDrawer()" aria-label="Close Menu">&times;</button>
       </div>
 
       <nav class="nav" id="sidebar-nav"></nav>
@@ -281,10 +364,10 @@
   <div class="main-col">
     <header class="topbar">
       <div class="top-left">
-        <button type="button" class="icon-btn" onclick="toggleSidebar()" title="Toggle Menu">
+        <button type="button" class="icon-btn" onclick="toggleSidebar()" aria-label="Open Navigation Menu">
           <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M3 12h18M3 6h18M3 18h18"/></svg>
         </button>
-        <div>
+        <div class="title-wrap">
           <h1 class="top-title">PROCA Admin Dashboard</h1>
           <p class="top-sub">Manage your school&apos;s Android devices and policies</p>
         </div>
@@ -300,7 +383,7 @@
 
         <div class="user-chip" onclick="openSection('system_config')" title="Account &amp; Supabase Settings">
           <div class="avatar" id="user-avatar">NH</div>
-          <div style="line-height:1.2">
+          <div class="user-text" style="line-height:1.2">
             <div style="font-size:12.5px;font-weight:700" id="user-name">Nassaazi Harriet</div>
             <div style="font-size:11px;color:#64748b" id="user-role">Administrator</div>
           </div>
@@ -311,7 +394,7 @@
     <main class="content" id="view-root"></main>
 
     <footer class="footer">
-      <span>PROCA – Professional Remote Control &amp; Access &nbsp;|&nbsp; Empowering Safe and Smart Digital Learning</span>
+      <span>PROCA &ndash; Professional Remote Control &amp; Access &nbsp;|&nbsp; Empowering Safe and Smart Digital Learning</span>
       <span>Secure &middot; Reliable &middot; Compliant</span>
     </footer>
   </div>
@@ -475,7 +558,6 @@
 
     function persist(msg) {
       localStorage.setItem(STORE_KEY, JSON.stringify(state));
-      // Mirror school/policy changes to launcher HTML shared state too
       try {
         const curSchool = getActiveSchool();
         const shared = JSON.parse(localStorage.getItem(SHARED_KEY) || '{}');
@@ -509,8 +591,29 @@
       setTimeout(hideToast, 3200);
     }
     function hideToast() { document.getElementById('toast').classList.remove('show'); }
-    function toggleSidebar() { document.getElementById('sidebar').classList.toggle('collapsed'); }
-    function openSection(id) { currentSection = id; render(); }
+
+    function closeMobileDrawer() {
+      document.getElementById('sidebar').classList.remove('mobile-open');
+      document.getElementById('sidebar-backdrop').classList.remove('open');
+    }
+
+    function toggleSidebar() {
+      const sb = document.getElementById('sidebar');
+      const bd = document.getElementById('sidebar-backdrop');
+      if (window.innerWidth <= 960) {
+        const nextOpen = !sb.classList.contains('mobile-open');
+        sb.classList.toggle('mobile-open', nextOpen);
+        bd.classList.toggle('open', nextOpen);
+      } else {
+        sb.classList.toggle('collapsed');
+      }
+    }
+
+    function openSection(id) {
+      currentSection = id;
+      closeMobileDrawer();
+      render();
+    }
     function switchSchool(id) { state.activeSchoolId = id; persist('Switched active school.'); }
 
     function esc(s) {
@@ -558,18 +661,22 @@
       return '' +
       '<div class="kpi-grid">' +
         '<div class="kpi blue" onclick="openSection(\'schools\')">' +
+          '<svg class="kpi-spark" viewBox="0 0 110 48"><path d="M0 38 Q25 32 50 36 T110 14 L110 48 L0 48 Z" fill="#fff"/></svg>' +
           '<div class="kpi-icon">' + getIcon('building') + '</div>' +
           '<div><div class="kpi-label">Schools</div><div class="kpi-val">' + state.schools.length + '</div><div class="kpi-sub">Active Schools</div></div>' +
         '</div>' +
         '<div class="kpi green" onclick="openSection(\'devices\')">' +
+          '<svg class="kpi-spark" viewBox="0 0 110 48"><path d="M0 40 Q30 24 60 30 T110 10 L110 48 L0 48 Z" fill="#fff"/></svg>' +
           '<div class="kpi-icon">' + getIcon('monitor') + '</div>' +
           '<div><div class="kpi-label">Android Devices</div><div class="kpi-val">' + totalDev + '</div><div class="kpi-sub">Online: ' + onlineDev + ' (' + pct + '%)</div></div>' +
         '</div>' +
         '<div class="kpi purple" onclick="openSection(\'sessions\')">' +
+          '<svg class="kpi-spark" viewBox="0 0 110 48"><path d="M0 42 Q35 28 65 20 T110 12 L110 48 L0 48 Z" fill="#fff"/></svg>' +
           '<div class="kpi-icon">' + getIcon('users') + '</div>' +
           '<div><div class="kpi-label">Active Sessions</div><div class="kpi-val">' + activeSess + '</div><div class="kpi-sub">' + esc(school.name) + '</div></div>' +
         '</div>' +
         '<div class="kpi amber" onclick="openSection(\'policies\')">' +
+          '<svg class="kpi-spark" viewBox="0 0 110 48"><path d="M0 34 Q30 22 65 26 T110 16 L110 48 L0 48 Z" fill="#fff"/></svg>' +
           '<div class="kpi-icon">' + getIcon('shield') + '</div>' +
           '<div><div class="kpi-label">Policy Status</div><div class="kpi-val" style="font-size:24px">Active</div><div class="kpi-sub">All Systems OK</div></div>' +
         '</div>' +
@@ -579,7 +686,7 @@
         '<div class="card">' +
           '<div class="card-head">' +
             '<h2 class="card-title">' + getIcon('chart') + ' Device Overview</h2>' +
-            '<select style="width:auto;padding:5px 10px;font-size:12px" onchange="chartRange=this.value;render()">' +
+            '<select style="width:auto;padding:5px 10px;font-size:12px;min-height:32px" onchange="chartRange=this.value;render()">' +
               '<option value="7d"' + (chartRange==='7d'?' selected':'') + '>Last 7 Days</option>' +
               '<option value="30d"' + (chartRange==='30d'?' selected':'') + '>Last 30 Days</option>' +
             '</select>' +
@@ -589,13 +696,15 @@
             '<span><strong style="color:#94a3b8">&bull;</strong> Offline</span>' +
           '</div>' +
           '<svg viewBox="0 0 460 175" style="width:100%;height:auto">' +
+            '<defs><linearGradient id="onFill" x1="0" y1="0" x2="0" y2="1"><stop offset="0%" stop-color="#22c55e" stop-opacity="0.28"/><stop offset="100%" stop-color="#22c55e" stop-opacity="0.02"/></linearGradient></defs>' +
             '<line x1="34" y1="20" x2="445" y2="20" stroke="#e2e8f0" stroke-dasharray="3"/>' +
             '<line x1="34" y1="60" x2="445" y2="60" stroke="#e2e8f0" stroke-dasharray="3"/>' +
             '<line x1="34" y1="100" x2="445" y2="100" stroke="#e2e8f0" stroke-dasharray="3"/>' +
             '<line x1="34" y1="140" x2="445" y2="140" stroke="#cbd5e1"/>' +
-            '<path d="M45 68 Q110 48 175 50 T305 58 T435 32 L435 140 L45 140 Z" fill="rgba(34,197,94,0.14)"/>' +
+            '<path d="M45 68 Q110 48 175 50 T305 58 T435 32 L435 140 L45 140 Z" fill="url(#onFill)"/>' +
             '<path d="M45 68 Q110 48 175 50 T305 58 T435 32" fill="none" stroke="#16a34a" stroke-width="2.5"/>' +
             '<path d="M45 118 Q110 112 175 108 T305 122 T435 108" fill="none" stroke="#94a3b8" stroke-width="2"/>' +
+            '<g fill="#16a34a" stroke="#fff" stroke-width="1.5"><circle cx="45" cy="68" r="3.5"/><circle cx="110" cy="54" r="3.5"/><circle cx="175" cy="50" r="3.5"/><circle cx="240" cy="54" r="3.5"/><circle cx="305" cy="58" r="3.5"/><circle cx="370" cy="45" r="3.5"/><circle cx="435" cy="32" r="3.5"/></g>' +
             '<g font-size="10" fill="#64748b" text-anchor="middle">' +
               '<text x="45" y="160">Mon</text><text x="110" y="160">Tue</text><text x="175" y="160">Wed</text><text x="240" y="160">Thu</text><text x="305" y="160">Fri</text><text x="370" y="160">Sat</text><text x="435" y="160">Sun</text>' +
             '</g>' +
@@ -605,7 +714,7 @@
         '<div class="card">' +
           '<div class="card-head"><h2 class="card-title">System Quick Actions</h2></div>' +
           '<div class="qa-grid">' +
-            '<button type="button" class="qa-tile qa-blue" onclick="openSection(\'enrollment\')">' + getIcon('userplus') + '<span>Enroll New Device</span></button>' +
+            '<button type="button" class="qa-tile qa-blue" onclick="openSection(\'enrollment\')">' + getIcon('userplus') + '<span>Enroll Device</span></button>' +
             '<button type="button" class="qa-tile qa-green" onclick="openSection(\'policies\')">' + getIcon('shield') + '<span>Publish Policy</span></button>' +
             '<button type="button" class="qa-tile qa-purple" onclick="openSection(\'commands\')">' + getIcon('send') + '<span>Send Command</span></button>' +
             '<button type="button" class="qa-tile qa-amber" onclick="openSection(\'reports\')">' + getIcon('chart') + '<span>View Reports</span></button>' +
@@ -628,14 +737,14 @@
       '<div class="bot-grid">' +
         '<div class="card">' +
           '<div class="card-head"><h2 class="card-title">Policy Status</h2><button type="button" class="btn sm sec" onclick="openSection(\'policies\')">Manage Policies</button></div>' +
-          '<div style="display:grid;grid-template-columns:1fr 1.2fr;gap:14px;align-items:center">' +
+          '<div class="policy-split">' +
             '<div style="text-align:center">' +
               '<div style="width:48px;height:48px;margin:0 auto 8px;border-radius:99px;background:#22c55e;color:#fff;display:flex;align-items:center;justify-content:center;font-size:22px">&#10003;</div>' +
               '<div style="font-weight:700;font-size:14px">All Policies Active</div>' +
               '<div style="font-size:11.5px;color:#64748b;margin:4px 0 10px">School, Lab and Class policies are up to date.</div>' +
               '<button type="button" class="btn sm sec" onclick="openSection(\'policies\')">View Details</button>' +
             '</div>' +
-            '<div style="font-size:12.5px;display:grid;gap:7px">' +
+            '<div style="font-size:12.5px;display:grid;gap:7px;text-align:left">' +
               '<div>&#9989; School Policy <strong class="mono">' + esc(state.policy.schoolVer) + '</strong></div>' +
               '<div>&#9989; Lab Policy <strong class="mono">' + esc(state.policy.labVer) + '</strong></div>' +
               '<div>&#9989; Class Policy <strong class="mono">' + esc(state.policy.classVer) + '</strong></div>' +
@@ -646,10 +755,10 @@
 
         '<div class="card">' +
           '<div class="card-head"><h2 class="card-title">Device Distribution</h2></div>' +
-          '<div style="display:flex;align-items:center;justify-content:center;gap:22px">' +
+          '<div style="display:flex;align-items:center;justify-content:center;gap:22px;flex-wrap:wrap">' +
             '<svg width="112" height="112" viewBox="0 0 100 100">' +
-              '<circle cx="50" cy="50" r="40" fill="none" stroke="#cbd5e1" stroke-width="14"/>' +
-              '<circle cx="50" cy="50" r="40" fill="none" stroke="#16a34a" stroke-width="14" stroke-dasharray="251.2" stroke-dashoffset="' + dashOffset + '" transform="rotate(-90 50 50)"/>' +
+              '<circle cx="50" cy="50" r="40" fill="none" stroke="#e2e8f0" stroke-width="14"/>' +
+              '<circle cx="50" cy="50" r="40" fill="none" stroke="#16a34a" stroke-width="14" stroke-linecap="round" stroke-dasharray="251.2" stroke-dashoffset="' + dashOffset + '" transform="rotate(-90 50 50)"/>' +
               '<text x="50" y="48" text-anchor="middle" font-size="16" font-weight="800" fill="#0b2242">' + totalDev + '</text>' +
               '<text x="50" y="61" text-anchor="middle" font-size="9" fill="#64748b">Total</text>' +
             '</svg>' +
@@ -710,13 +819,13 @@
 
       '<div class="card">' +
         '<div class="card-head"><h2 class="card-title">All Registered Schools (' + state.schools.length + ')</h2></div>' +
-        '<table><thead><tr><th>School</th><th>Slug</th><th>Entra Tenant ID</th><th>Status</th><th>Action</th></tr></thead><tbody>' +
+        '<div class="table-wrap"><table><thead><tr><th>School</th><th>Slug</th><th>Entra Tenant ID</th><th>Status</th><th>Action</th></tr></thead><tbody>' +
         state.schools.map(item =>
           '<tr><td><strong>' + esc(item.name) + '</strong></td><td class="mono">' + esc(item.slug) + '</td><td class="mono">' + esc(item.entraTid) + '</td>' +
           '<td><span class="pill ok">' + esc(item.status) + '</span></td>' +
           '<td><button type="button" class="btn sm sec" onclick="switchSchool(\'' + esc(item.id) + '\')">Select School</button></td></tr>'
         ).join('') +
-        '</tbody></table>' +
+        '</tbody></table></div>' +
       '</div>';
     }
 
@@ -743,14 +852,14 @@
             ).join('') +
           '</div>' +
         '</div>' +
-        '<table><thead><tr><th>Name</th><th>Email</th><th>Role</th><th>Class / Lab</th><th>Status</th><th>Action</th></tr></thead><tbody>' +
+        '<div class="table-wrap"><table><thead><tr><th>Name</th><th>Email</th><th>Role</th><th>Class / Lab</th><th>Status</th><th>Action</th></tr></thead><tbody>' +
         rows.map(u =>
           '<tr><td><strong>' + esc(u.name) + '</strong></td><td class="mono">' + esc(u.email) + '</td>' +
           '<td><span class="pill info">' + esc(u.role) + '</span></td><td>' + esc(u.classOrLab) + '</td>' +
           '<td><span class="pill ' + (u.status==='Active'?'ok':'bad') + '">' + esc(u.status) + '</span></td>' +
           '<td><button type="button" class="btn sm sec" onclick="toggleUserStatus(\'' + esc(u.id) + '\')">' + (u.status==='Active'?'Disable':'Enable') + '</button></td></tr>'
         ).join('') +
-        '</tbody></table>' +
+        '</tbody></table></div>' +
       '</div>';
     }
 
@@ -766,9 +875,9 @@
             '<input id="nl-loc" type="text" placeholder="Location (Block C)" />' +
             '<button type="submit" class="btn">Add Lab</button>' +
           '</form>' +
-          '<table><thead><tr><th>Lab Name</th><th>Location</th></tr></thead><tbody>' +
+          '<div class="table-wrap"><table><thead><tr><th>Lab Name</th><th>Location</th></tr></thead><tbody>' +
           labs.map(l => '<tr><td><strong>' + esc(l.name) + '</strong></td><td>' + esc(l.location) + '</td></tr>').join('') +
-          '</tbody></table>' +
+          '</tbody></table></div>' +
         '</div>' +
 
         '<div class="card">' +
@@ -778,9 +887,9 @@
             '<input id="nc-teach" type="email" placeholder="Teacher Email" required />' +
             '<button type="submit" class="btn">Add Class</button>' +
           '</form>' +
-          '<table><thead><tr><th>Class</th><th>Assigned Teacher</th><th>Students</th></tr></thead><tbody>' +
+          '<div class="table-wrap"><table><thead><tr><th>Class</th><th>Assigned Teacher</th><th>Students</th></tr></thead><tbody>' +
           classes.map(c => '<tr><td><strong>' + esc(c.name) + '</strong></td><td class="mono">' + esc(c.teacherEmail) + '</td><td>' + c.studentCount + '</td></tr>').join('') +
-          '</tbody></table>' +
+          '</tbody></table></div>' +
         '</div>' +
       '</div>';
     }
@@ -790,13 +899,13 @@
       '<div class="card">' +
         '<div class="card-head">' +
           '<h2 class="card-title">Managed Android Fleet (' + state.devices.length + ')</h2>' +
-          '<div style="display:flex;gap:8px">' +
+          '<div style="display:flex;gap:8px;flex-wrap:wrap">' +
             '<button type="button" class="btn sm green" onclick="bulkCommand(\'SYNC_APPS\')">Sync All</button>' +
             '<button type="button" class="btn sm red" onclick="bulkCommand(\'LOCK_DEVICE\')">Lock All</button>' +
             '<button type="button" class="btn sm sec" onclick="bulkCommand(\'UNLOCK_DEVICE\')">Unlock All</button>' +
           '</div>' +
         '</div>' +
-        '<table><thead><tr><th>ID / Label</th><th>Model &amp; OS</th><th>Lab</th><th>Student</th><th>Status</th><th>Actions</th></tr></thead><tbody>' +
+        '<div class="table-wrap"><table><thead><tr><th>ID / Label</th><th>Model &amp; OS</th><th>Lab</th><th>Student</th><th>Status</th><th>Actions</th></tr></thead><tbody>' +
         state.devices.map(d =>
           '<tr><td><strong>' + esc(d.label) + '</strong><br/><span class="mono" style="color:#64748b">' + esc(d.id) + ' &middot; ' + esc(d.policyVer) + '</span></td>' +
           '<td>' + esc(d.model) + '<br/><span style="font-size:11.5px;color:#64748b">' + esc(d.os) + '</span></td>' +
@@ -808,7 +917,7 @@
             '<button type="button" class="btn sm sec" onclick="deviceCmd(\'' + esc(d.id) + '\', \'FORCE_LOGOUT\')">Logout</button>' +
           '</td></tr>'
         ).join('') +
-        '</tbody></table>' +
+        '</tbody></table></div>' +
       '</div>';
     }
 
@@ -822,8 +931,8 @@
             '<div><label>Max Uses</label><input id="et-max" type="number" value="25" min="1" max="500" /></div>' +
             '<button type="submit" class="btn">Generate 72h Token</button>' +
           '</form>' +
-          '<div style="margin-top:14px;background:#f8fafc;border:1px solid var(--border);border-radius:8px;padding:10px" class="mono">' +
-            'ADB Command: adb shell dpm set-device-owner com.proca.mdm/.admin.ProcaDeviceAdminReceiver' +
+          '<div style="margin-top:14px;background:#f8fafc;border:1px solid var(--border);border-radius:8px;padding:10px;overflow-x:auto" class="mono">' +
+            'adb shell dpm set-device-owner com.proca.mdm/.admin.ProcaDeviceAdminReceiver' +
           '</div>' +
         '</div>' +
 
@@ -840,9 +949,9 @@
 
       '<div class="card">' +
         '<div class="card-head"><h2 class="card-title">Active Enrollment Tokens</h2></div>' +
-        '<table><thead><tr><th>Token</th><th>Lab</th><th>Usage</th><th>Expires</th></tr></thead><tbody>' +
+        '<div class="table-wrap"><table><thead><tr><th>Token</th><th>Lab</th><th>Usage</th><th>Expires</th></tr></thead><tbody>' +
         state.tokens.map(t => '<tr><td class="mono"><strong>' + esc(t.code) + '</strong></td><td>' + esc(t.lab) + '</td><td>' + esc(t.uses) + '</td><td>' + esc(t.expires) + '</td></tr>').join('') +
-        '</tbody></table>' +
+        '</tbody></table></div>' +
       '</div>';
     }
 
@@ -885,9 +994,9 @@
       '</div>' +
       '<div class="card">' +
         '<div class="card-head"><h2 class="card-title">Recent Signed Commands</h2></div>' +
-        '<table><thead><tr><th>Seq</th><th>Device</th><th>Command</th><th>Actor</th><th>Status</th><th>Time</th></tr></thead><tbody>' +
+        '<div class="table-wrap"><table><thead><tr><th>Seq</th><th>Device</th><th>Command</th><th>Actor</th><th>Status</th><th>Time</th></tr></thead><tbody>' +
         state.commands.map(c => '<tr><td class="mono">#' + c.seq + '</td><td>' + esc(c.device) + '</td><td class="mono"><strong>' + esc(c.type) + '</strong></td><td>' + esc(c.actor) + '</td><td><span class="pill ok">' + esc(c.status) + '</span></td><td>' + esc(c.time) + '</td></tr>').join('') +
-        '</tbody></table>' +
+        '</tbody></table></div>' +
       '</div>';
     }
 
@@ -896,14 +1005,14 @@
       return '' +
       '<div class="card">' +
         '<div class="card-head"><h2 class="card-title">Live Student Sessions (' + active.length + ')</h2></div>' +
-        '<table><thead><tr><th>Student</th><th>Device</th><th>Foreground App</th><th>State</th><th>Controls</th></tr></thead><tbody>' +
+        '<div class="table-wrap"><table><thead><tr><th>Student</th><th>Device</th><th>Foreground App</th><th>State</th><th>Controls</th></tr></thead><tbody>' +
         (active.length ? active.map(d =>
           '<tr><td><strong>' + esc(d.student) + '</strong></td><td>' + esc(d.label) + '</td><td class="mono">' + esc(d.app) + '</td>' +
           '<td><span class="pill ' + (d.locked?'bad':'ok') + '">' + (d.locked?'Locked':'Active') + '</span></td>' +
           '<td style="display:flex;gap:6px"><button type="button" class="btn sm sec" onclick="deviceCmd(\'' + esc(d.id) + '\', \'' + (d.locked?'UNLOCK_DEVICE':'LOCK_DEVICE') + '\')">' + (d.locked?'Unlock':'Lock') + '</button>' +
           '<button type="button" class="btn sm red" onclick="deviceCmd(\'' + esc(d.id) + '\', \'FORCE_LOGOUT\')">Force Logout</button></td></tr>'
         ).join('') : '<tr><td colspan="5" style="text-align:center;color:#64748b">No active student sessions.</td></tr>') +
-        '</tbody></table>' +
+        '</tbody></table></div>' +
       '</div>';
     }
 
@@ -916,9 +1025,9 @@
           '<div><label>Type</label><select id="as-kind"><option>Logo</option><option>Wallpaper</option><option>Managed APK</option></select></div>' +
           '<div><button type="submit" class="btn">Register Asset Path</button></div>' +
         '</form>' +
-        '<table><thead><tr><th>File</th><th>Kind</th><th>Storage Path</th><th>Size</th></tr></thead><tbody>' +
+        '<div class="table-wrap"><table><thead><tr><th>File</th><th>Kind</th><th>Storage Path</th><th>Size</th></tr></thead><tbody>' +
         state.assets.map(a => '<tr><td><strong>' + esc(a.name) + '</strong></td><td>' + esc(a.kind) + '</td><td class="mono">' + esc(a.path) + '</td><td>' + esc(a.size) + '</td></tr>').join('') +
-        '</tbody></table>' +
+        '</tbody></table></div>' +
       '</div>';
     }
 
@@ -926,9 +1035,9 @@
       return '' +
       '<div class="card">' +
         '<div class="card-head"><h2 class="card-title">Immutable Audit Logs</h2><button type="button" class="btn sm sec" onclick="exportCsv()">Export CSV</button></div>' +
-        '<table><thead><tr><th>Event</th><th>Details</th><th>Time</th></tr></thead><tbody>' +
+        '<div class="table-wrap"><table><thead><tr><th>Event</th><th>Details</th><th>Time</th></tr></thead><tbody>' +
         state.activities.map(a => '<tr><td><strong>' + esc(a.title) + '</strong></td><td>' + esc(a.detail) + '</td><td>' + esc(a.time) + '</td></tr>').join('') +
-        '</tbody></table>' +
+        '</tbody></table></div>' +
       '</div>';
     }
 
@@ -946,7 +1055,7 @@
       '<div class="grid2">' +
         '<div class="card">' +
           '<div class="card-head"><h2 class="card-title">Supabase &amp; Auth Configuration</h2></div>' +
-          '<p style="font-size:13px;color:#475569">Project URL: <span class="mono">' + SB_URL + '</span></p>' +
+          '<p style="font-size:13px;color:#475569;word-break:break-all">Project URL: <span class="mono">' + SB_URL + '</span></p>' +
           '<div style="display:grid;gap:10px;margin-top:12px">' +
             '<div><label>Login &amp; Access Control</label><input id="cfg-login" type="text" value="' + esc(state.security.loginControl) + '" /></div>' +
             '<div><label>Backup Schedule</label><input id="cfg-bak" type="text" value="' + esc(state.security.backupFrequency) + '" /></div>' +
@@ -960,7 +1069,7 @@
 
         '<div class="card">' +
           '<div class="card-head"><h2 class="card-title">Live Supabase Account Session</h2></div>' +
-          '<p style="font-size:13px;color:#475569">Sign in to connect this single HTML dashboard directly to your live Supabase database.</p>' +
+          '<p style="font-size:13px;color:#475569">Sign in to connect this dashboard directly to your live Supabase database.</p>' +
           '<form onsubmit="connectSupabase(event)" style="display:grid;gap:10px">' +
             '<div><label>Email</label><input id="live-em" type="email" value="nassaaziharriet61@gmail.com" required /></div>' +
             '<div><label>Password</label><input id="live-pw" type="password" required /></div>' +
@@ -976,8 +1085,8 @@
         '<div class="card">' +
           '<div class="card-head"><h2 class="card-title">Offline Master Admin PIN</h2></div>' +
           '<p style="font-size:13px;color:#475569">Current Master PIN: <strong class="mono">' + esc(state.security.masterPin) + '</strong></p>' +
-          '<form onsubmit="updatePin(event)" style="display:flex;gap:10px;margin-top:12px">' +
-            '<input id="sec-pin" type="text" pattern="\\d{6,12}" placeholder="Enter 6-12 digit PIN" required />' +
+          '<form onsubmit="updatePin(event)" style="display:flex;gap:10px;margin-top:12px;flex-wrap:wrap">' +
+            '<input id="sec-pin" type="text" pattern="\\d{6,12}" placeholder="Enter 6-12 digit PIN" style="flex:1;min-width:160px" required />' +
             '<button type="submit" class="btn">Update PIN</button>' +
           '</form>' +
         '</div>' +
@@ -997,24 +1106,23 @@
       return '' +
       '<div class="card">' +
         '<div class="card-head"><h2 class="card-title">Notifications &amp; Alerts</h2><button type="button" class="btn sm sec" onclick="markAllRead()">Mark All Read</button></div>' +
-        '<table><thead><tr><th>Severity</th><th>Alert</th><th>Details</th><th>State</th></tr></thead><tbody>' +
+        '<div class="table-wrap"><table><thead><tr><th>Severity</th><th>Alert</th><th>Details</th><th>State</th></tr></thead><tbody>' +
         state.notifications.map(n =>
           '<tr><td><span class="pill ' + (n.level==='High'?'bad':(n.level==='Medium'?'warn':'info')) + '">' + esc(n.level) + '</span></td>' +
           '<td><strong>' + esc(n.title) + '</strong></td><td>' + esc(n.detail) + '</td><td>' + (n.read?'Read':'Unread') + '</td></tr>'
         ).join('') +
-        '</tbody></table>' +
+        '</tbody></table></div>' +
       '</div>';
     }
 
     function renderHelp() {
       return '' +
       '<div class="card">' +
-        '<h2 class="card-title" style="margin-bottom:10px">PROCA Deployment &amp; Support Guide</h2>' +
+        '<h2 class="card-title" style="margin-bottom:10px">PROCA Android APK &amp; Setup Guide</h2>' +
         '<p style="font-size:13px;color:#475569;line-height:1.7">' +
-          '1. Run <span class="mono">supabase_sql_editor_bundle.sql</span> inside Supabase SQL Editor.<br/>' +
-          '2. Set <span class="mono">PROCA_KEY_ENCRYPTION_SECRET</span> in Supabase Edge Functions Secrets and deploy the 9 functions.<br/>' +
-          '3. Open <span class="mono">proca-admin-login.html</span> to authenticate with Microsoft 365 or Supabase Email.<br/>' +
-          '4. Generate an enrollment token under <strong>Enrollment</strong> and provision Android devices via QR or ADB.' +
+          '1. <strong>Configure right here:</strong> Use this dashboard on mobile or desktop to set schools, students, teachers, labs, and Chrome policies.<br/>' +
+          '2. <strong>Enforce on real student phones (APK required):</strong> Download <span class="mono">proca-android-mdm.zip</span> from the Downloads tab. Build the <span class="mono">.apk</span> using Android Studio or the included GitHub Actions workflow (<span class="mono">.github/workflows/build-apk.yml</span>).<br/>' +
+          '3. <strong>Enroll phone as Device Owner:</strong> Install the APK on a fresh Android device and scan your Enrollment Token QR code or run <span class="mono">adb shell dpm set-device-owner com.proca.mdm/.admin.ProcaDeviceAdminReceiver</span>.' +
         '</p>' +
       '</div>';
     }
@@ -1042,7 +1150,6 @@
       document.getElementById('view-root').innerHTML = (map[currentSection] || renderDashboard)();
     }
 
-    // ACTIONS
     function addSchool(e) {
       e.preventDefault();
       const name = document.getElementById('ns-name').value.trim();
