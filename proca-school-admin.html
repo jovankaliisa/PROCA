@@ -1,0 +1,345 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Proca — School Admin Console</title>
+  <style>
+    :root { --bg:#f8fafc; --card:#ffffff; --border:#e2e8f0; --text:#0f172a; --muted:#64748b; --accent:#0f4c5c; --danger:#dc2626; --ok:#16a34a; }
+    * { box-sizing: border-box; }
+    body { margin:0; font-family: system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif; background:var(--bg); color:var(--text); line-height:1.5; }
+    .topbar { background:#fff; border-bottom:1px solid var(--border); padding:14px 24px; display:flex; align-items:center; justify-content:space-between; gap:16px; flex-wrap:wrap; }
+    .brand { font-weight:700; font-size:17px; display:flex; align-items:center; gap:10px; }
+    .sub { font-size:12px; color:var(--muted); font-weight:400; }
+    .wrap { max-width:1120px; margin:0 auto; padding:24px 20px 60px; display:grid; gap:20px; }
+    .grid2 { display:grid; grid-template-columns: repeat(auto-fit, minmax(300px, 1fr)); gap:16px; }
+    .card { background:var(--card); border:1px solid var(--border); border-radius:12px; padding:20px; }
+    h2 { margin:0 0 6px; font-size:17px; }
+    h3 { margin:0 0 8px; font-size:15px; }
+    p.desc { margin:0 0 14px; font-size:13px; color:var(--muted); }
+    label { display:block; font-size:12px; font-weight:600; color:#334155; margin-bottom:4px; }
+    input[type=text], input[type=email], input[type=password], input[type=url], select, textarea {
+      width:100%; padding:8px 10px; border:1px solid #cbd5e1; border-radius:8px; font-size:13px; font-family:inherit; background:#fff;
+    }
+    .row { display:flex; gap:10px; align-items:center; flex-wrap:wrap; }
+    .between { display:flex; justify-content:space-between; align-items:center; gap:12px; flex-wrap:wrap; }
+    button { background:var(--accent); color:#fff; border:0; border-radius:8px; padding:8px 14px; font-size:13px; font-weight:600; cursor:pointer; }
+    button:hover { opacity:0.92; }
+    button.sec { background:#f1f5f9; color:#0f172a; border:1px solid #cbd5e1; }
+    button.red { background:var(--danger); color:#fff; }
+    table { width:100%; border-collapse:collapse; font-size:13px; }
+    th { text-align:left; font-size:12px; color:var(--muted); border-bottom:1px solid var(--border); padding:8px 6px; }
+    td { padding:10px 6px; border-bottom:1px solid #f1f5f9; vertical-align:middle; }
+    .mono { font-family: ui-monospace, Menlo, monospace; font-size:12px; }
+    .notice { background:#0f172a; color:#f8fafc; padding:10px 14px; border-radius:8px; font-size:13px; display:none; }
+    .notice.show { display:flex; justify-content:space-between; align-items:center; gap:12px; }
+    .conn-bar { font-size:12px; color:var(--muted); display:flex; align-items:center; gap:8px; flex-wrap:wrap; }
+    .check-row { display:flex; align-items:center; justify-content:space-between; padding:8px 10px; border:1px solid var(--border); border-radius:8px; margin-bottom:6px; font-size:13px; }
+  </style>
+</head>
+<body>
+  <header class="topbar">
+    <div class="brand">
+      <span>Proca — School Admin Console</span>
+      <span class="sub">Standalone Single-File HTML</span>
+    </div>
+    <div class="conn-bar">
+      <span id="conn-status">Local Sync Mode (open sibling .html files to sync live across tabs)</span>
+      <button type="button" class="sec" onclick="toggleSupabaseBox()">Supabase Sign-In</button>
+    </div>
+  </header>
+
+  <main class="wrap">
+    <div id="supabase-box" class="card" style="display:none">
+      <div class="between" style="margin-bottom:10px">
+        <div>
+          <h3>Connect to Live Supabase Project</h3>
+          <p class="desc" style="margin-bottom:0">Project: <span class="mono">https://lidditmzydhtdkjjdhxz.supabase.co</span></p>
+        </div>
+        <button type="button" class="sec" onclick="toggleSupabaseBox()">Close</button>
+      </div>
+      <div class="grid2">
+        <div>
+          <label>Supabase User Email</label>
+          <input id="sb-email" type="email" placeholder="admin@school.edu" />
+        </div>
+        <div>
+          <label>Password (or sign in via Edge/OAuth)</label>
+          <input id="sb-pass" type="password" placeholder="••••••••" />
+        </div>
+      </div>
+      <div class="row" style="margin-top:12px">
+        <button type="button" onclick="signInSupabase()">Sign In to Live Supabase</button>
+        <button type="button" class="sec" onclick="signOutSupabase()">Use Offline Local Mode</button>
+      </div>
+    </div>
+
+    <div id="toast" class="notice"><span id="toast-msg"></span><button type="button" class="sec" onclick="hideToast()">Dismiss</button></div>
+
+    
+      <div class="card">
+        <div class="between">
+          <div>
+            <h2><span id="sa-school-name"></span> — App Policy &amp; Managed Chrome</h2>
+            <p class="desc">Active signed policy v<span id="pol-ver"></span> · Chrome sign-in &amp; incognito forced off.</p>
+          </div>
+          <button type="button" onclick="publishPolicy()">Sign &amp; Publish Policy</button>
+        </div>
+        <div class="row" style="margin-bottom:14px">
+          <label style="margin:0"><input type="radio" name="pmode" value="allowlist" onchange="setMode('allowlist')" id="m-allow" /> Allowlist Mode</label>
+          <label style="margin:0"><input type="radio" name="pmode" value="blocklist" onchange="setMode('blocklist')" id="m-block" /> Blocklist Mode</label>
+        </div>
+        <div id="app-checks" class="grid2"></div>
+        <div style="margin-top:14px">
+          <label>Chrome URL Blocklist (one domain per line)</label>
+          <textarea id="chrome-block" rows="3" oninput="updateChromeBlock()"></textarea>
+        </div>
+      </div>
+
+      <div class="card">
+        <div class="between" style="margin-bottom:10px">
+          <h2>Enrolled Android Devices</h2>
+          <div class="row">
+            <button type="button" class="sec" onclick="cmdAll('SYNC_APPS')">Sync All</button>
+            <button type="button" class="red" onclick="cmdAll('LOCK_DEVICE')">Lock All</button>
+          </div>
+        </div>
+        <table>
+          <thead><tr><th>Device</th><th>Lab</th><th>Student</th><th>State</th><th>Commands</th></tr></thead>
+          <tbody id="dev-rows"></tbody>
+        </table>
+      </div>
+
+      <div class="grid2">
+        <div class="card">
+          <h3>Enrollment Token Generator</h3>
+          <p class="desc">Generate a 72-hour QR provisioning token for Android setup.</p>
+          <button type="button" onclick="genToken()">Generate Token</button>
+          <div id="tok-out" class="mono" style="margin-top:10px"></div>
+        </div>
+        <div class="card">
+          <h3>Offline Master PIN (Current: <span id="cur-pin" class="mono"></span>)</h3>
+          <p class="desc">Used by admins on offline devices to unlock or enter diagnostics.</p>
+          <form onsubmit="savePin(event)" class="row">
+            <input id="new-pin" type="text" pattern="\d{6,12}" placeholder="6-12 digits" style="flex:1" required />
+            <button type="submit">Update PIN</button>
+          </form>
+        </div>
+      </div>
+    
+  </main>
+
+  <script>
+    const SB_URL = "https://lidditmzydhtdkjjdhxz.supabase.co";
+    const SB_ANON = "sb_publishable_Zt4_xJLW0bu6NDFCPqOeNQ_O7pp87KI";
+    const STATE_KEY = 'proca_html_shared_state_v1';
+    const TOKEN_KEY = 'proca_html_sb_token_v1';
+
+    function defaultState() {
+      return {
+        school: {
+          id: 'sch-archbishop',
+          name: 'Archbishop SS',
+          slug: 'archbishop-ss',
+          entraTid: '8f3e21c0-4a7b-4f10-9a2e-110293847566',
+          primaryColor: '#0F4C5C',
+          secondaryColor: '#1E293B',
+          accentColor: '#38BDF8',
+          welcomeTitle: 'Welcome to Archbishop SS',
+          tagline: 'Managed by Proca',
+          adminEmail: 'ict.admin@archbishopss.edu'
+        },
+        schools: [
+          { id: 'sch-archbishop', name: 'Archbishop SS', slug: 'archbishop-ss', entraTid: '8f3e21c0-4a7b-4f10-9a2e-110293847566', adminEmail: 'ict.admin@archbishopss.edu' }
+        ],
+        signingKid: 'proca-ed25519-01',
+        supportMode: false,
+        policy: {
+          version: 3,
+          mode: 'allowlist',
+          allowed: ['com.android.chrome', 'com.microsoft.skydrive', 'com.microsoft.office.word', 'org.khanacademy.android'],
+          blocked: ['com.whatsapp', 'com.instagram.android', 'com.zhiliaoapp.musically'],
+          chromeBlocklist: 'facebook.com\ntiktok.com\ninstagram.com',
+          masterPin: '123456'
+        },
+        devices: [
+          { id: 'dev-lab-01', label: 'Lab-01 (Phone)', lab: 'Science Lab 1', locked: false, studentName: 'Grace Namukasa', studentEmail: 'grace.namukasa@archbishopss.edu', foregroundApp: 'Proca Launcher', openUrl: '' },
+          { id: 'dev-lab-02', label: 'Lab-02 (Tablet)', lab: 'Science Lab 1', locked: false, studentName: 'Samuel Okello', studentEmail: 'samuel.okello@archbishopss.edu', foregroundApp: 'org.khanacademy.android', openUrl: '' },
+          { id: 'dev-lib-04', label: 'Library-04', lab: 'Main Library', locked: false, studentName: '', studentEmail: '', foregroundApp: 'Sign-In Screen', openUrl: '' }
+        ],
+        logs: [
+          { seq: 12, type: 'SYNC_POLICY', actor: 'school_admin', target: 'All devices (v3)', time: new Date().toLocaleTimeString() }
+        ]
+      };
+    }
+
+    function loadState() {
+      try {
+        const raw = localStorage.getItem(STATE_KEY);
+        if (!raw) {
+          const init = defaultState();
+          localStorage.setItem(STATE_KEY, JSON.stringify(init));
+          return init;
+        }
+        return JSON.parse(raw);
+      } catch {
+        return defaultState();
+      }
+    }
+
+    function saveState(next) {
+      localStorage.setItem(STATE_KEY, JSON.stringify(next));
+      render();
+    }
+
+    function showToast(msg) {
+      document.getElementById('toast-msg').textContent = msg;
+      document.getElementById('toast').classList.add('show');
+    }
+    function hideToast() {
+      document.getElementById('toast').classList.remove('show');
+    }
+    function toggleSupabaseBox() {
+      const el = document.getElementById('supabase-box');
+      el.style.display = el.style.display === 'none' ? 'block' : 'none';
+    }
+
+    async function sbFetch(path, opts) {
+      const token = localStorage.getItem(TOKEN_KEY);
+      const headers = Object.assign({
+        'apikey': SB_ANON,
+        'Content-Type': 'application/json'
+      }, token ? { 'Authorization': 'Bearer ' + token } : {}, (opts && opts.headers) || {});
+      const res = await fetch(SB_URL + path, Object.assign({}, opts, { headers }));
+      const data = await res.json().catch(() => ({}));
+      if (!res.ok) throw new Error(data.msg || data.error_description || data.message || ('HTTP ' + res.status));
+      return data;
+    }
+
+    async function signInSupabase() {
+      try {
+        const email = document.getElementById('sb-email').value.trim();
+        const password = document.getElementById('sb-pass').value;
+        const data = await sbFetch('/auth/v1/token?grant_type=password', {
+          method: 'POST',
+          body: JSON.stringify({ email, password })
+        });
+        if (data.access_token) {
+          localStorage.setItem(TOKEN_KEY, data.access_token);
+          document.getElementById('conn-status').textContent = 'Connected to Supabase as ' + email;
+          toggleSupabaseBox();
+          showToast('Signed in to live Supabase!');
+          if (typeof onSupabaseConnected === 'function') onSupabaseConnected();
+        }
+      } catch (err) {
+        showToast('Supabase Sign-In error: ' + err.message);
+      }
+    }
+
+    function signOutSupabase() {
+      localStorage.removeItem(TOKEN_KEY);
+      document.getElementById('conn-status').textContent = 'Local Sync Mode';
+      toggleSupabaseBox();
+      showToast('Switched to Local Sync Mode.');
+    }
+
+    if (localStorage.getItem(TOKEN_KEY)) {
+      document.getElementById('conn-status').textContent = 'Live Supabase Token Active';
+    }
+
+    window.addEventListener('storage', (e) => {
+      if (e.key === STATE_KEY) render();
+    });
+
+    
+      const CATALOG = [
+        { pkg: 'com.android.chrome', name: 'Managed Chrome (UTIL)' },
+        { pkg: 'com.microsoft.skydrive', name: 'OneDrive (UTIL)' },
+        { pkg: 'com.microsoft.office.word', name: 'Microsoft Word (EDU)' },
+        { pkg: 'org.khanacademy.android', name: 'Khan Academy (EDU)' },
+        { pkg: 'com.whatsapp', name: 'WhatsApp (SOCIAL)' },
+        { pkg: 'com.instagram.android', name: 'Instagram (SOCIAL)' },
+        { pkg: 'com.zhiliaoapp.musically', name: 'TikTok (SOCIAL)' }
+      ];
+      function render() {
+        const s = loadState();
+        document.getElementById('sa-school-name').textContent = s.school.name;
+        document.getElementById('pol-ver').textContent = s.policy.version;
+        document.getElementById('m-allow').checked = s.policy.mode === 'allowlist';
+        document.getElementById('m-block').checked = s.policy.mode === 'blocklist';
+        document.getElementById('chrome-block').value = s.policy.chromeBlocklist;
+        document.getElementById('cur-pin').textContent = s.policy.masterPin;
+
+        document.getElementById('app-checks').innerHTML = CATALOG.map(a => {
+          const checked = s.policy.mode === 'allowlist'
+            ? s.policy.allowed.includes(a.pkg)
+            : s.policy.blocked.includes(a.pkg);
+          return '<label class="check-row"><span><strong>' + a.name + '</strong><br/><span class="mono sub">' + a.pkg + '</span></span>' +
+            '<input type="checkbox" ' + (checked ? 'checked' : '') + ' onchange="toggleApp(\'' + a.pkg + '\', this.checked)" /></label>';
+        }).join('');
+
+        document.getElementById('dev-rows').innerHTML = s.devices.map(d =>
+          '<tr><td><strong>' + d.label + '</strong></td><td>' + d.lab + '</td><td>' + (d.studentName || 'Signed out') +
+          '</td><td class="mono">' + (d.locked ? 'LOCKED' : d.foregroundApp) +
+          '</td><td class="row">' +
+          '<button type="button" class="sec" onclick="cmdDev(\'' + d.id + '\', \'' + (d.locked ? 'UNLOCK_DEVICE' : 'LOCK_DEVICE') + '\')">' + (d.locked ? 'Unlock' : 'Lock') + '</button>' +
+          '<button type="button" class="sec" onclick="cmdDev(\'' + d.id + '\', \'FORCE_LOGOUT\')">Force Logout</button>' +
+          '</td></tr>'
+        ).join('');
+      }
+      function setMode(m) { const s = loadState(); s.policy.mode = m; saveState(s); }
+      function toggleApp(pkg, checked) {
+        const s = loadState();
+        const key = s.policy.mode === 'allowlist' ? 'allowed' : 'blocked';
+        s.policy[key] = checked ? Array.from(new Set([...s.policy[key], pkg])) : s.policy[key].filter(p => p !== pkg);
+        saveState(s);
+      }
+      function updateChromeBlock() {
+        const s = loadState();
+        s.policy.chromeBlocklist = document.getElementById('chrome-block').value;
+        saveState(s);
+      }
+      function publishPolicy() {
+        const s = loadState();
+        s.policy.version += 1;
+        s.logs.unshift({ seq: (s.logs[0]?.seq || 12) + 1, type: 'SYNC_POLICY', actor: 'school_admin', target: 'All devices (v' + s.policy.version + ')', time: new Date().toLocaleTimeString() });
+        saveState(s);
+        showToast('Published signed policy v' + s.policy.version);
+      }
+      function cmdDev(id, type) {
+        const s = loadState();
+        s.devices = s.devices.map(d => {
+          if (d.id !== id) return d;
+          if (type === 'LOCK_DEVICE') return Object.assign({}, d, { locked: true, foregroundApp: 'Locked by Admin' });
+          if (type === 'UNLOCK_DEVICE') return Object.assign({}, d, { locked: false, foregroundApp: d.studentName ? 'Proca Launcher' : 'Sign-In Screen' });
+          if (type === 'FORCE_LOGOUT') return Object.assign({}, d, { locked: false, studentName: '', studentEmail: '', foregroundApp: 'Sign-In Screen' });
+          return d;
+        });
+        saveState(s);
+        showToast('Sent ' + type);
+      }
+      function cmdAll(type) {
+        const s = loadState();
+        s.devices = s.devices.map(d => type === 'LOCK_DEVICE' ? Object.assign({}, d, { locked: true, foregroundApp: 'Locked by Admin' }) : d);
+        saveState(s);
+        showToast('Sent ' + type + ' to all devices');
+      }
+      function genToken() {
+        const tok = 'PROCA-' + Math.random().toString(36).slice(2, 6).toUpperCase() + '-' + Math.random().toString(36).slice(2, 6).toUpperCase();
+        document.getElementById('tok-out').textContent = 'Token: ' + tok;
+        showToast('Generated enrollment token ' + tok);
+      }
+      function savePin(e) {
+        e.preventDefault();
+        const s = loadState();
+        s.policy.masterPin = document.getElementById('new-pin').value;
+        document.getElementById('new-pin').value = '';
+        saveState(s);
+        showToast('Master PIN updated.');
+      }
+    
+
+    render();
+  </script>
+</body>
+</html>
