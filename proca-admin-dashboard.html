@@ -538,6 +538,32 @@
       };
     }
 
+    const LIVE_DEFAULT_AUTH = (() => {
+      try {
+        if (window.location.hash && window.location.hash.includes('access_token=')) {
+          const hp = new URLSearchParams(window.location.hash.slice(1));
+          const at = hp.get('access_token');
+          const rt = hp.get('refresh_token') || '';
+          if (at) {
+            const next = { mode: 'supabase', accessToken: at, refreshToken: rt, email: 'Microsoft 365 User', name: 'Administrator', role: 'Live Supabase' };
+            localStorage.setItem(AUTH_KEY, JSON.stringify(next));
+            history.replaceState(null, '', window.location.pathname + window.location.search);
+          }
+        }
+        return JSON.parse(localStorage.getItem(AUTH_KEY) || '{}');
+      } catch {
+        return {};
+      }
+    })();
+
+    let liveAuth = LIVE_DEFAULT_AUTH;
+    let liveSyncing = false;
+    let liveError = '';
+    let liveDiagnostics = null;
+    let liveUserMeta = { id: liveAuth.userId || '', email: liveAuth.email || '', isPlatformAdmin: false, isSchoolAdmin: false };
+    let lastGeneratedToken = null;
+    let lastUserActionNote = '';
+
     let state = (() => {
       try {
         const raw = localStorage.getItem(STORE_KEY);
@@ -552,43 +578,104 @@
       }
     })();
 
+    let liveState = {
+      activeSchoolId: '',
+      schools: [],
+      branding: null,
+      labs: [],
+      classes: [],
+      devices: [],
+      users: [],
+      policy: {
+        schoolVer: 'None',
+        labVer: '—',
+        classVer: '—',
+        lastPublished: 'Never',
+        scope: 'school',
+        mode: 'allowlist',
+        allowedPackages: 'com.android.chrome\ncom.microsoft.skydrive\ncom.microsoft.office.word\norg.khanacademy.android',
+        blockedPackages: 'com.zhiliaoapp.musically\ncom.instagram.android\ncom.facebook.katana\ncom.whatsapp',
+        blockedCategories: ['SOCIAL', 'GAME'],
+        chromeBlocklist: 'facebook.com\ntiktok.com\ninstagram.com',
+        chromeAllowlist: 'khanacademy.org\noffice.com\nwikipedia.org',
+        chromeHomepage: '',
+        leaseDays: 7,
+        adminExitEnabled: true
+      },
+      tokens: [],
+      commands: [],
+      sessions: [],
+      security: {
+        masterPin: 'Hashed in Supabase (hidden)',
+        signingKid: 'Auto-generated on publish',
+        supportMode: false,
+        loginControl: 'Microsoft 365 Entra ID + Supabase Auth',
+        backupFrequency: 'Managed by Supabase Postgres'
+      },
+      activities: [],
+      notifications: []
+    };
+
+    function isLiveMode() {
+      return Boolean(liveAuth && liveAuth.mode === 'supabase' && liveAuth.accessToken);
+    }
+
+    function activeData() {
+      return isLiveMode() ? liveState : state;
+    }
+
     let currentSection = 'dashboard';
     let chartRange = '7d';
     let userFilter = 'all';
 
     function persist(msg) {
-      localStorage.setItem(STORE_KEY, JSON.stringify(state));
-      try {
-        const curSchool = getActiveSchool();
-        const shared = JSON.parse(localStorage.getItem(SHARED_KEY) || '{}');
-        shared.school = Object.assign({}, shared.school || {}, curSchool);
-        shared.policy = Object.assign({}, shared.policy || {}, {
-          version: parseInt(String(state.policy.schoolVer).replace(/\D/g, ''), 10) || 1,
-          mode: state.policy.mode,
-          allowed: state.policy.allowedPackages.split(/\r?\n/).filter(Boolean),
-          blocked: state.policy.blockedPackages.split(/\r?\n/).filter(Boolean),
-          chromeBlocklist: state.policy.chromeBlocklist,
-          masterPin: state.security.masterPin
-        });
-        localStorage.setItem(SHARED_KEY, JSON.stringify(shared));
-      } catch {}
+      if (!isLiveMode()) {
+        localStorage.setItem(STORE_KEY, JSON.stringify(state));
+        try {
+          const curSchool = getActiveSchool();
+          const shared = JSON.parse(localStorage.getItem(SHARED_KEY) || '{}');
+          shared.school = Object.assign({}, shared.school || {}, curSchool);
+          shared.policy = Object.assign({}, shared.policy || {}, {
+            version: parseInt(String(state.policy.schoolVer).replace(/\D/g, ''), 10) || 1,
+            mode: state.policy.mode,
+            allowed: state.policy.allowedPackages.split(/\r?\n/).filter(Boolean),
+            blocked: state.policy.blockedPackages.split(/\r?\n/).filter(Boolean),
+            chromeBlocklist: state.policy.chromeBlocklist,
+            masterPin: state.security.masterPin
+          });
+          localStorage.setItem(SHARED_KEY, JSON.stringify(shared));
+        } catch {}
+      }
       if (msg) showToast(msg);
       render();
     }
 
     function addActivity(color, title, detail) {
+      if (isLiveMode()) return;
       state.activities.unshift({ color, title, detail, time: 'Just now' });
       state.activities = state.activities.slice(0, 20);
     }
 
     function getActiveSchool() {
-      return state.schools.find(s => s.id === state.activeSchoolId) || state.schools[0];
+      const ds = activeData();
+      return ds.schools.find(s => s.id === ds.activeSchoolId) || ds.schools[0] || {
+        id: '',
+        name: 'No School Registered Yet',
+        slug: 'none',
+        entraTid: '',
+        primaryColor: '#0F4C5C',
+        secondaryColor: '#1E293B',
+        accentColor: '#38BDF8',
+        welcomeTitle: 'Welcome',
+        tagline: 'Managed by Proca',
+        status: 'Pending'
+      };
     }
 
     function showToast(msg) {
       document.getElementById('toast-msg').textContent = msg;
       document.getElementById('toast').classList.add('show');
-      setTimeout(hideToast, 3200);
+      setTimeout(hideToast, 4200);
     }
     function hideToast() { document.getElementById('toast').classList.remove('show'); }
 
@@ -614,13 +701,352 @@
       closeMobileDrawer();
       render();
     }
-    function switchSchool(id) { state.activeSchoolId = id; persist('Switched active school.'); }
+
+    function switchSchool(id) {
+      if (isLiveMode()) {
+        liveState.activeSchoolId = id;
+        lastGeneratedToken = null;
+        syncFromSupabase('Switched school in live Supabase.');
+      } else {
+        state.activeSchoolId = id;
+        persist('Switched active school.');
+      }
+    }
 
     function esc(s) {
       return String(s ?? '').replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;').replace(/"/g,'&quot;');
     }
 
+    async function sbFetch(path, opts) {
+      const o = Object.assign({ method: 'GET', headers: {} }, opts || {});
+      const makeHeaders = (tok) => Object.assign({
+        'apikey': SB_ANON,
+        'Authorization': 'Bearer ' + tok,
+        'Content-Type': 'application/json'
+      }, o.headers || {});
+      let res = await fetch(SB_URL + path, Object.assign({}, o, { headers: makeHeaders(liveAuth.accessToken) }));
+      if (res.status === 401 && liveAuth.refreshToken) {
+        const rr = await fetch(SB_URL + '/auth/v1/token?grant_type=refresh_token', {
+          method: 'POST',
+          headers: { 'apikey': SB_ANON, 'Content-Type': 'application/json' },
+          body: JSON.stringify({ refresh_token: liveAuth.refreshToken })
+        });
+        if (rr.ok) {
+          const rd = await rr.json();
+          liveAuth.accessToken = rd.access_token;
+          liveAuth.refreshToken = rd.refresh_token || liveAuth.refreshToken;
+          localStorage.setItem(AUTH_KEY, JSON.stringify(liveAuth));
+          res = await fetch(SB_URL + path, Object.assign({}, o, { headers: makeHeaders(liveAuth.accessToken) }));
+        }
+      }
+      const text = await res.text();
+      let data = null;
+      try { data = text ? JSON.parse(text) : null; } catch { data = { raw: text }; }
+      if (!res.ok) {
+        const errMsg = (data && (data.message || data.error_description || data.error || data.msg)) || ('HTTP ' + res.status);
+        const err = new Error(errMsg);
+        err.status = res.status;
+        err.code = data && data.code;
+        throw err;
+      }
+      return data;
+    }
+
+    async function syncFromSupabase(toastMsg) {
+      if (!isLiveMode()) return;
+      liveSyncing = true;
+      liveError = '';
+      render();
+      try {
+        const user = await sbFetch('/auth/v1/user');
+        liveUserMeta.id = user.id;
+        liveUserMeta.email = user.email || liveAuth.email || '';
+        liveAuth.userId = user.id;
+        liveAuth.email = liveUserMeta.email;
+        liveAuth.name = (user.user_metadata && user.user_metadata.full_name) || liveUserMeta.email.split('@')[0];
+        localStorage.setItem(AUTH_KEY, JSON.stringify(liveAuth));
+
+        await sbFetch('/rest/v1/profiles?on_conflict=id', {
+          method: 'POST',
+          headers: { 'Prefer': 'resolution=merge-duplicates,return=minimal' },
+          body: JSON.stringify({ id: user.id, email: liveUserMeta.email, full_name: liveAuth.name || liveUserMeta.email })
+        }).catch(() => {});
+
+        const paRows = await sbFetch('/rest/v1/platform_admins?user_id=eq.' + encodeURIComponent(user.id) + '&select=user_id,is_active').catch(() => []);
+        liveUserMeta.isPlatformAdmin = Array.isArray(paRows) && paRows.some(r => r.is_active);
+
+        const schRows = await sbFetch('/rest/v1/schools?select=*&order=created_at.desc');
+        liveState.schools = (schRows || []).map(s => ({
+          id: s.id,
+          name: s.name,
+          slug: s.slug,
+          entraTid: s.entra_tenant_id || '',
+          primaryColor: '#0F4C5C',
+          secondaryColor: '#1E293B',
+          accentColor: '#38BDF8',
+          welcomeTitle: 'Welcome to ' + s.name,
+          tagline: 'Managed by Proca',
+          status: s.is_active ? 'Active' : 'Inactive'
+        }));
+
+        if (!liveState.activeSchoolId || !liveState.schools.some(s => s.id === liveState.activeSchoolId)) {
+          liveState.activeSchoolId = liveState.schools[0]?.id || '';
+        }
+
+        const sid = liveState.activeSchoolId;
+        if (sid) {
+          const [brandRes, labsRes, clsRes, devRes, tokRes, polRes, cmdRes, sesRes, memRes, secRes, keyRes, audRes] = await Promise.allSettled([
+            sbFetch('/rest/v1/school_branding?school_id=eq.' + sid + '&select=*'),
+            sbFetch('/rest/v1/labs?school_id=eq.' + sid + '&select=*&order=created_at.desc'),
+            sbFetch('/rest/v1/classes?school_id=eq.' + sid + '&select=*&order=created_at.desc'),
+            sbFetch('/rest/v1/android_devices?school_id=eq.' + sid + '&select=*,labs(name)&order=created_at.desc'),
+            sbFetch('/rest/v1/enrollment_tokens?school_id=eq.' + sid + '&select=id,lab_id,label_prefix,max_uses,used_count,expires_at,revoked_at,created_at&order=created_at.desc'),
+            sbFetch('/rest/v1/app_policies?school_id=eq.' + sid + '&select=id,scope,version,mode,signed_payload,signing_kid,is_active,published_at&order=version.desc&limit=10'),
+            sbFetch('/rest/v1/device_commands?school_id=eq.' + sid + '&select=id,seq,device_id,command_type,status,issued_at&order=seq.desc&limit=30'),
+            sbFetch('/rest/v1/sessions?school_id=eq.' + sid + '&ended_at=is.null&select=id,device_id,user_id,foreground_package,started_at,last_seen_at'),
+            sbFetch('/rest/v1/memberships?school_id=eq.' + sid + '&select=id,user_id,role,is_active,created_at,profiles(id,email,full_name)&order=created_at.desc'),
+            sbFetch('/rest/v1/school_security?school_id=eq.' + sid + '&select=school_id,pin_algorithm,maintenance_duration_minutes,pin_max_attempts,updated_at'),
+            sbFetch('/rest/v1/signing_keys?select=kid,status,created_at&order=created_at.desc&limit=5'),
+            sbFetch('/rest/v1/audit_logs?school_id=eq.' + sid + '&select=id,action,target_type,actor_type,metadata,created_at&order=created_at.desc&limit=30')
+          ]);
+
+          const val = (r) => (r.status === 'fulfilled' && Array.isArray(r.value)) ? r.value : [];
+          const b = val(brandRes)[0];
+          if (b) {
+            const target = liveState.schools.find(x => x.id === sid);
+            if (target) {
+              target.primaryColor = b.primary_color || '#0F4C5C';
+              target.secondaryColor = b.secondary_color || '#1E293B';
+              target.accentColor = b.accent_color || '#38BDF8';
+              target.welcomeTitle = b.welcome_title || target.welcomeTitle;
+              target.tagline = b.tagline || 'Managed by Proca';
+            }
+          }
+
+          liveState.labs = val(labsRes).map(l => ({ id: l.id, schoolId: l.school_id, name: l.name, location: l.location || '' }));
+          liveState.classes = val(clsRes).map(c => ({ id: c.id, schoolId: c.school_id, name: c.name, teacherEmail: c.grade_level || 'Assigned in portal', studentCount: 0 }));
+
+          const openSessions = val(sesRes);
+          const mems = val(memRes);
+          liveUserMeta.isSchoolAdmin = mems.some(m => m.user_id === user.id && m.is_active && m.role === 'school_admin');
+
+          liveState.users = mems.map(m => ({
+            id: m.id,
+            userId: m.user_id,
+            schoolId: sid,
+            name: (m.profiles && m.profiles.full_name) || (m.profiles && m.profiles.email) || m.user_id.slice(0, 8),
+            email: (m.profiles && m.profiles.email) || '',
+            role: m.role,
+            classOrLab: 'Membership',
+            status: m.is_active ? 'Active' : 'Disabled'
+          }));
+
+          liveState.devices = val(devRes).map(d => {
+            const ses = openSessions.find(s => s.device_id === d.id);
+            const usr = ses ? liveState.users.find(u => u.userId === ses.user_id) : null;
+            const seenMs = d.last_seen_at ? (Date.now() - new Date(d.last_seen_at).getTime()) : Infinity;
+            const online = seenMs < 5 * 60 * 1000;
+            return {
+              id: d.id,
+              schoolId: d.school_id,
+              label: d.label || d.model || 'Android Device',
+              model: d.model || 'Android',
+              os: d.os_version || 'Android',
+              lab: (d.labs && d.labs.name) || 'Unassigned',
+              student: usr ? usr.email : (ses ? ses.user_id.slice(0, 8) : ''),
+              app: (ses && ses.foreground_package) || 'Sign-In Screen',
+              status: d.status === 'revoked' ? 'Revoked' : (online ? 'Online' : 'Offline'),
+              locked: false,
+              policyVer: d.last_policy_version ? ('v' + d.last_policy_version) : 'None',
+              lastSeen: d.last_seen_at ? new Date(d.last_seen_at).toLocaleString() : 'Never'
+            };
+          });
+
+          liveState.tokens = val(tokRes).map(t => ({
+            id: t.id,
+            code: (t.label_prefix ? t.label_prefix + ' · ' : '') + 'ID ' + String(t.id).slice(0, 8) + ' (hashed)',
+            schoolId: sid,
+            lab: liveState.labs.find(l => l.id === t.lab_id)?.name || 'Any Lab',
+            uses: (t.used_count ?? 0) + ' / ' + t.max_uses,
+            expires: t.revoked_at ? 'Revoked' : new Date(t.expires_at).toLocaleString()
+          }));
+
+          const activePol = val(polRes).find(p => p.is_active) || val(polRes)[0];
+          if (activePol && activePol.signed_payload) {
+            const sp = activePol.signed_payload;
+            liveState.policy = {
+              schoolVer: 'v' + activePol.version,
+              labVer: activePol.scope === 'lab' ? ('v' + activePol.version) : '—',
+              classVer: activePol.scope === 'class' ? ('v' + activePol.version) : '—',
+              lastPublished: activePol.published_at ? new Date(activePol.published_at).toLocaleString() : 'Active',
+              scope: activePol.scope || 'school',
+              mode: activePol.mode || 'allowlist',
+              allowedPackages: (sp.allowed_packages || []).join('\n'),
+              blockedPackages: (sp.blocked_packages || []).join('\n'),
+              blockedCategories: sp.blocked_categories || [],
+              chromeBlocklist: (sp.chrome?.url_blocklist || []).join('\n'),
+              chromeAllowlist: (sp.chrome?.url_allowlist || []).join('\n'),
+              chromeHomepage: sp.chrome?.homepage_location || '',
+              leaseDays: sp.offline?.lease_days || 7,
+              adminExitEnabled: Boolean(sp.restrictions?.admin_exit_enabled)
+            };
+          }
+
+          liveState.commands = val(cmdRes).map(c => ({
+            seq: c.seq,
+            device: liveState.devices.find(d => d.id === c.device_id)?.label || String(c.device_id).slice(0, 8),
+            type: c.command_type,
+            status: c.status,
+            actor: 'Supabase',
+            time: new Date(c.issued_at).toLocaleString()
+          }));
+
+          const sec = val(secRes)[0];
+          const activeKey = val(keyRes).find(k => k.status === 'active') || val(keyRes)[0];
+          liveState.security = {
+            masterPin: sec ? ('Configured (' + sec.pin_algorithm + ', updated ' + new Date(sec.updated_at).toLocaleDateString() + ')') : 'Not set yet in Supabase',
+            signingKid: activeKey ? activeKey.kid : 'Not initialized yet',
+            supportMode: false,
+            loginControl: 'Microsoft 365 Entra ID + Supabase Auth',
+            backupFrequency: 'Managed by Supabase Postgres'
+          };
+
+          liveState.activities = val(audRes).map(a => ({
+            color: a.action.includes('FAIL') || a.action.includes('LOCK') ? '#f59e0b' : '#22c55e',
+            title: a.action,
+            detail: (a.target_type || '') + ' (' + (a.actor_type || '') + ')',
+            time: new Date(a.created_at).toLocaleString()
+          }));
+        } else {
+          liveState.labs = [];
+          liveState.classes = [];
+          liveState.devices = [];
+          liveState.users = [];
+          liveState.tokens = [];
+          liveState.commands = [];
+          liveState.activities = [];
+        }
+
+        if (toastMsg) showToast(toastMsg);
+      } catch (err) {
+        liveError = err.message || 'Failed to sync from Supabase';
+        if (err.status === 401) {
+          signOutLive('Supabase session expired — please sign in again.');
+          return;
+        }
+      } finally {
+        liveSyncing = false;
+        render();
+      }
+    }
+
+    async function runDiagnostics() {
+      if (!isLiveMode()) {
+        showToast('Sign in to Live Supabase first.');
+        openSection('system_config');
+        return;
+      }
+      liveDiagnostics = { running: true, checks: [] };
+      render();
+      const checks = [];
+      try {
+        const u = await sbFetch('/auth/v1/user');
+        checks.push({ ok: true, label: 'Supabase Auth Session', detail: u.email + ' (' + u.id + ')' });
+      } catch (e) {
+        checks.push({ ok: false, label: 'Supabase Auth Session', detail: e.message });
+      }
+      try {
+        const rows = await sbFetch('/rest/v1/schools?select=id,name&limit=5');
+        checks.push({ ok: true, label: 'SQL Schema (public.schools)', detail: 'Connected — ' + rows.length + ' school(s) visible' });
+      } catch (e) {
+        checks.push({ ok: false, label: 'SQL Schema (public.schools)', detail: e.message });
+      }
+      try {
+        const pa = await sbFetch('/rest/v1/platform_admins?user_id=eq.' + encodeURIComponent(liveUserMeta.id) + '&select=user_id,is_active');
+        const active = Array.isArray(pa) && pa.some(r => r.is_active);
+        checks.push({
+          ok: active,
+          label: 'Platform Admin SQL Entry',
+          detail: active ? 'Confirmed in public.platform_admins' : 'Not in platform_admins yet — run the SQL snippet shown below in Supabase SQL Editor'
+        });
+      } catch (e) {
+        checks.push({ ok: false, label: 'Platform Admin SQL Entry', detail: e.message });
+      }
+      try {
+        const efRes = await fetch(SB_URL + '/functions/v1/create-enrollment-token', {
+          method: 'POST',
+          headers: { 'apikey': SB_ANON, 'Authorization': 'Bearer ' + liveAuth.accessToken, 'Content-Type': 'application/json' },
+          body: JSON.stringify({})
+        });
+        if (efRes.status === 404) {
+          checks.push({ ok: false, label: 'Edge Functions Deployed', detail: '404 Not Found — deploy Edge Functions in Supabase first' });
+        } else {
+          checks.push({ ok: true, label: 'Edge Functions Deployed', detail: 'create-enrollment-token responded (HTTP ' + efRes.status + ')' });
+        }
+      } catch (e) {
+        checks.push({ ok: false, label: 'Edge Functions Deployed', detail: e.message });
+      }
+      liveDiagnostics = { running: false, checks };
+      render();
+    }
+
+    function signOutLive(msg) {
+      localStorage.removeItem(AUTH_KEY);
+      liveAuth = {};
+      liveDiagnostics = null;
+      lastGeneratedToken = null;
+      liveError = '';
+      if (msg) showToast(msg);
+      render();
+    }
+
+    async function joinSchoolAsAdmin(schoolId) {
+      try {
+        await sbFetch('/rest/v1/memberships?on_conflict=school_id,user_id', {
+          method: 'POST',
+          headers: { 'Prefer': 'resolution=merge-duplicates,return=minimal' },
+          body: JSON.stringify({ school_id: schoolId, user_id: liveUserMeta.id, role: 'school_admin', is_active: true })
+        });
+        await syncFromSupabase('Added you as School Admin for this school in Supabase.');
+      } catch (e) {
+        showToast('Failed: ' + e.message);
+      }
+    }
+
+    function renderModeBanner() {
+      if (!isLiveMode()) {
+        return '<div class="card" style="border-left:4px solid #f59e0b;background:#fffbeb;display:flex;align-items:center;justify-content:space-between;gap:12px;flex-wrap:wrap">' +
+          '<div><strong style="color:#92400e">Preview Mode (Local Browser Demo Only)</strong>' +
+          '<div style="font-size:12.5px;color:#78350f">Tokens, schools, and users added here are NOT sent to Supabase until you sign in below.</div></div>' +
+          '<button type="button" class="btn" onclick="openSection(\'system_config\')">Connect Live Supabase</button>' +
+        '</div>';
+      }
+      const needsPaSql = !liveUserMeta.isPlatformAdmin && liveState.schools.length === 0;
+      const needsJoin = liveState.activeSchoolId && liveUserMeta.isPlatformAdmin && !liveUserMeta.isSchoolAdmin;
+      return '<div class="card" style="border-left:4px solid #16a34a;background:#f0fdf4;display:grid;gap:10px">' +
+        '<div style="display:flex;align-items:center;justify-content:space-between;gap:12px;flex-wrap:wrap">' +
+          '<div><strong style="color:#166534">LIVE SUPABASE CONNECTED</strong> ' +
+          '<span class="pill ok">' + esc(liveUserMeta.isPlatformAdmin ? 'Platform Super Admin' : (liveUserMeta.isSchoolAdmin ? 'School Admin' : 'Authenticated')) + '</span>' +
+          '<div style="font-size:12px;color:#14532d;margin-top:2px">Signed in as <span class="mono">' + esc(liveUserMeta.email) + '</span>' + (liveSyncing ? ' &middot; Syncing...' : '') + '</div></div>' +
+          '<div style="display:flex;gap:8px;flex-wrap:wrap">' +
+            (needsJoin ? '<button type="button" class="btn sm green" onclick="joinSchoolAsAdmin(\'' + esc(liveState.activeSchoolId) + '\')">Join School as Admin</button>' : '') +
+            '<button type="button" class="btn sm sec" onclick="syncFromSupabase(\'Synced latest data from Supabase.\')">Refresh</button>' +
+            '<button type="button" class="btn sm" onclick="runDiagnostics()">Verify SQL &amp; Functions</button>' +
+            '<button type="button" class="btn sm red" onclick="signOutLive(\'Signed out of Live Supabase.\')">Sign Out</button>' +
+          '</div>' +
+        '</div>' +
+        (liveError ? '<div style="background:#fef2f2;border:1px solid #fecaca;color:#991b1b;padding:8px 10px;border-radius:8px;font-size:12.5px">' + esc(liveError) + '</div>' : '') +
+        (needsPaSql ? '<div style="background:#fff;border:1px solid #bbf7d0;padding:10px;border-radius:8px;font-size:12px;color:#0f172a"><strong>First-time SQL setup:</strong> Run this once in Supabase SQL Editor so your account can create schools:<pre class="mono" style="margin:6px 0 0;white-space:pre-wrap;background:#f8fafc;padding:8px;border-radius:6px">INSERT INTO public.platform_admins (user_id, email, display_name) VALUES (\'' + esc(liveUserMeta.id) + '\', \'' + esc(liveUserMeta.email) + '\', \'' + esc(liveAuth.name || 'Admin') + '\') ON CONFLICT (user_id) DO NOTHING;</pre></div>' : '') +
+        (liveDiagnostics ? '<div style="background:#fff;border:1px solid #dbe4f0;padding:10px;border-radius:8px;display:grid;gap:6px">' +
+          '<strong style="font-size:12.5px">Supabase Live Verification:</strong>' +
+          (liveDiagnostics.running ? '<div style="font-size:12px;color:#64748b">Checking Auth, SQL tables, and Edge Functions...</div>' :
+            liveDiagnostics.checks.map(c => '<div style="font-size:12px">' + (c.ok ? '&#9989;' : '&#10060;') + ' <strong>' + esc(c.label) + ':</strong> ' + esc(c.detail) + '</div>').join('')) +
+        '</div>' : '') +
+      '</div>';
+    }
+
     function renderSidebarAndHeader() {
+      const ds = activeData();
       const navHtml = MENU_ITEMS.map(item =>
         '<button type="button" class="nav-btn ' + (currentSection === item.id ? 'active' : '') + '" onclick="openSection(\'' + item.id + '\')">' +
         '<span class="nav-left">' + getIcon(item.icon) + '<span class="nav-label hide-col">' + item.label + '</span></span>' +
@@ -629,33 +1055,33 @@
       ).join('');
       document.getElementById('sidebar-nav').innerHTML = navHtml;
 
-      document.getElementById('school-switcher').innerHTML = state.schools.map(s =>
-        '<option value="' + esc(s.id) + '"' + (s.id === state.activeSchoolId ? ' selected' : '') + '>' + esc(s.name) + '</option>'
-      ).join('');
+      document.getElementById('school-switcher').innerHTML = ds.schools.length
+        ? ds.schools.map(s =>
+            '<option value="' + esc(s.id) + '"' + (s.id === ds.activeSchoolId ? ' selected' : '') + '>' + esc(s.name) + '</option>'
+          ).join('')
+        : '<option value="">No schools in Supabase</option>';
 
-      const unread = state.notifications.filter(n => !n.read).length;
+      const unread = ds.notifications.filter(n => !n.read).length;
       const badge = document.getElementById('notif-badge');
       badge.textContent = unread;
       badge.style.display = unread > 0 ? 'flex' : 'none';
 
-      try {
-        const auth = JSON.parse(localStorage.getItem(AUTH_KEY) || '{}');
-        if (auth.name) {
-          document.getElementById('user-name').textContent = auth.name;
-          document.getElementById('user-role').textContent = auth.role || 'Administrator';
-          const parts = auth.name.trim().split(/\s+/);
-          document.getElementById('user-avatar').textContent = ((parts[0]?.[0] || 'N') + (parts[1]?.[0] || 'H')).toUpperCase();
-        }
-      } catch {}
+      const displayName = isLiveMode() ? (liveAuth.name || liveUserMeta.email || 'Admin') : (liveAuth.name || 'Nassaazi Harriet');
+      const displayRole = isLiveMode() ? (liveUserMeta.isPlatformAdmin ? 'Live Super Admin' : 'Live Supabase') : 'Preview Mode';
+      document.getElementById('user-name').textContent = displayName;
+      document.getElementById('user-role').textContent = displayRole;
+      const parts = String(displayName).trim().split(/\s+/);
+      document.getElementById('user-avatar').textContent = ((parts[0]?.[0] || 'N') + (parts[1]?.[0] || 'H')).toUpperCase();
     }
 
     function renderDashboard() {
+      const ds = activeData();
       const school = getActiveSchool();
-      const totalDev = state.devices.length;
-      const onlineDev = state.devices.filter(d => d.status === 'Online').length;
+      const totalDev = ds.devices.length;
+      const onlineDev = ds.devices.filter(d => d.status === 'Online').length;
       const offlineDev = totalDev - onlineDev;
       const pct = totalDev ? Math.round((onlineDev / totalDev) * 100) : 0;
-      const activeSess = state.devices.filter(d => d.student).length;
+      const activeSess = ds.devices.filter(d => d.student).length;
       const dashOffset = 251.2 - (251.2 * (pct / 100));
 
       return '' +
@@ -663,7 +1089,7 @@
         '<div class="kpi blue" onclick="openSection(\'schools\')">' +
           '<svg class="kpi-spark" viewBox="0 0 110 48"><path d="M0 38 Q25 32 50 36 T110 14 L110 48 L0 48 Z" fill="#fff"/></svg>' +
           '<div class="kpi-icon">' + getIcon('building') + '</div>' +
-          '<div><div class="kpi-label">Schools</div><div class="kpi-val">' + state.schools.length + '</div><div class="kpi-sub">Active Schools</div></div>' +
+          '<div><div class="kpi-label">Schools</div><div class="kpi-val">' + ds.schools.length + '</div><div class="kpi-sub">' + (isLiveMode() ? 'In Supabase' : 'Demo Preview') + '</div></div>' +
         '</div>' +
         '<div class="kpi green" onclick="openSection(\'devices\')">' +
           '<svg class="kpi-spark" viewBox="0 0 110 48"><path d="M0 40 Q30 24 60 30 T110 10 L110 48 L0 48 Z" fill="#fff"/></svg>' +
@@ -678,7 +1104,7 @@
         '<div class="kpi amber" onclick="openSection(\'policies\')">' +
           '<svg class="kpi-spark" viewBox="0 0 110 48"><path d="M0 34 Q30 22 65 26 T110 16 L110 48 L0 48 Z" fill="#fff"/></svg>' +
           '<div class="kpi-icon">' + getIcon('shield') + '</div>' +
-          '<div><div class="kpi-label">Policy Status</div><div class="kpi-val" style="font-size:24px">Active</div><div class="kpi-sub">All Systems OK</div></div>' +
+          '<div><div class="kpi-label">Policy Version</div><div class="kpi-val" style="font-size:24px">' + esc(ds.policy.schoolVer) + '</div><div class="kpi-sub">' + esc(ds.policy.lastPublished) + '</div></div>' +
         '</div>' +
       '</div>' +
 
@@ -714,22 +1140,22 @@
         '<div class="card">' +
           '<div class="card-head"><h2 class="card-title">System Quick Actions</h2></div>' +
           '<div class="qa-grid">' +
-            '<button type="button" class="qa-tile qa-blue" onclick="openSection(\'enrollment\')">' + getIcon('userplus') + '<span>Enroll Device</span></button>' +
+            '<button type="button" class="qa-tile qa-blue" onclick="openSection(\'enrollment\')">' + getIcon('userplus') + '<span>Create Token</span></button>' +
             '<button type="button" class="qa-tile qa-green" onclick="openSection(\'policies\')">' + getIcon('shield') + '<span>Publish Policy</span></button>' +
             '<button type="button" class="qa-tile qa-purple" onclick="openSection(\'commands\')">' + getIcon('send') + '<span>Send Command</span></button>' +
             '<button type="button" class="qa-tile qa-amber" onclick="openSection(\'reports\')">' + getIcon('chart') + '<span>View Reports</span></button>' +
-            '<button type="button" class="qa-tile qa-cyan" onclick="openSection(\'schools\')">' + getIcon('gear') + '<span>Configure School</span></button>' +
-            '<button type="button" class="qa-tile qa-rose" onclick="openSection(\'users\')">' + getIcon('users') + '<span>Add Users</span></button>' +
+            '<button type="button" class="qa-tile qa-cyan" onclick="openSection(\'schools\')">' + getIcon('gear') + '<span>Schools</span></button>' +
+            '<button type="button" class="qa-tile qa-rose" onclick="openSection(\'users\')">' + getIcon('users') + '<span>Users</span></button>' +
           '</div>' +
         '</div>' +
 
         '<div class="card">' +
           '<div class="card-head"><h2 class="card-title">Recent Activity</h2><button type="button" class="link-btn" onclick="openSection(\'audit\')">View All &rarr;</button></div>' +
           '<div class="act-list">' +
-            state.activities.slice(0, 4).map(a =>
+            (ds.activities.length ? ds.activities.slice(0, 4).map(a =>
               '<div class="act-item"><span class="act-dot" style="background:' + a.color + '"></span>' +
               '<div><div class="act-title">' + esc(a.title) + '</div><div class="act-meta">' + esc(a.detail) + ' &middot; ' + esc(a.time) + '</div></div></div>'
-            ).join('') +
+            ).join('') : '<div style="font-size:12.5px;color:#64748b">No audit events recorded yet in Supabase.</div>') +
           '</div>' +
         '</div>' +
       '</div>' +
@@ -740,15 +1166,15 @@
           '<div class="policy-split">' +
             '<div style="text-align:center">' +
               '<div style="width:48px;height:48px;margin:0 auto 8px;border-radius:99px;background:#22c55e;color:#fff;display:flex;align-items:center;justify-content:center;font-size:22px">&#10003;</div>' +
-              '<div style="font-weight:700;font-size:14px">All Policies Active</div>' +
-              '<div style="font-size:11.5px;color:#64748b;margin:4px 0 10px">School, Lab and Class policies are up to date.</div>' +
-              '<button type="button" class="btn sm sec" onclick="openSection(\'policies\')">View Details</button>' +
+              '<div style="font-weight:700;font-size:14px">' + (ds.policy.schoolVer === 'None' ? 'No Policy Published Yet' : 'Signed Policy Active') + '</div>' +
+              '<div style="font-size:11.5px;color:#64748b;margin:4px 0 10px">Ed25519 signed &amp; verified by Android APK.</div>' +
+              '<button type="button" class="btn sm sec" onclick="openSection(\'policies\')">Open Policies</button>' +
             '</div>' +
             '<div style="font-size:12.5px;display:grid;gap:7px;text-align:left">' +
-              '<div>&#9989; School Policy <strong class="mono">' + esc(state.policy.schoolVer) + '</strong></div>' +
-              '<div>&#9989; Lab Policy <strong class="mono">' + esc(state.policy.labVer) + '</strong></div>' +
-              '<div>&#9989; Class Policy <strong class="mono">' + esc(state.policy.classVer) + '</strong></div>' +
-              '<div style="color:#64748b;font-size:11.5px">Last Published: ' + esc(state.policy.lastPublished) + '</div>' +
+              '<div>&#9989; School Policy <strong class="mono">' + esc(ds.policy.schoolVer) + '</strong></div>' +
+              '<div>&#9989; Mode <strong class="mono">' + esc(ds.policy.mode) + '</strong></div>' +
+              '<div>&#9989; Admin Exit <strong class="mono">' + (ds.policy.adminExitEnabled ? 'Enabled' : 'Disabled') + '</strong></div>' +
+              '<div style="color:#64748b;font-size:11.5px">Last Published: ' + esc(ds.policy.lastPublished) + '</div>' +
             '</div>' +
           '</div>' +
         '</div>' +
@@ -770,19 +1196,19 @@
         '</div>' +
 
         '<div class="card">' +
-          '<div class="card-head"><h2 class="card-title">Quick Settings</h2><button type="button" class="link-btn" onclick="openSection(\'system_config\')">Configure More &rarr;</button></div>' +
+          '<div class="card-head"><h2 class="card-title">Quick Settings</h2><button type="button" class="link-btn" onclick="openSection(\'system_config\')">Supabase Config &rarr;</button></div>' +
           '<div class="qs-list">' +
             '<button type="button" class="qs-row" onclick="openSection(\'schools\')"><span>School Branding &amp; Logo</span><span>&#8250;</span></button>' +
-            '<button type="button" class="qs-row" onclick="openSection(\'security\')"><span>Security PIN Settings</span><span>&#8250;</span></button>' +
-            '<button type="button" class="qs-row" onclick="openSection(\'system_config\')"><span>Login &amp; Access Control</span><span>&#8250;</span></button>' +
-            '<button type="button" class="qs-row" onclick="openSection(\'notifications\')"><span>Notification Preferences</span><span>&#8250;</span></button>' +
-            '<button type="button" class="qs-row" onclick="openSection(\'system_config\')"><span>Backup &amp; Restore</span><span>&#8250;</span></button>' +
+            '<button type="button" class="qs-row" onclick="openSection(\'security\')"><span>Master Admin PIN</span><span>&#8250;</span></button>' +
+            '<button type="button" class="qs-row" onclick="openSection(\'enrollment\')"><span>Generate Real Enrollment Token</span><span>&#8250;</span></button>' +
+            '<button type="button" class="qs-row" onclick="openSection(\'system_config\')"><span>Live Supabase Account</span><span>&#8250;</span></button>' +
           '</div>' +
         '</div>' +
       '</div>';
     }
 
     function renderSchools() {
+      const ds = activeData();
       const s = getActiveSchool();
       return '' +
       '<div class="grid2">' +
@@ -790,7 +1216,7 @@
           '<div class="card-head"><h2 class="card-title">Add New School</h2></div>' +
           '<form onsubmit="addSchool(event)" style="display:grid;gap:12px">' +
             '<div><label>School Name</label><input id="ns-name" type="text" placeholder="e.g. Kampala High School" required /></div>' +
-            '<div><label>Microsoft Entra Tenant ID (tid)</label><input id="ns-tid" type="text" class="mono" placeholder="xxxxxxxx-xxxx-xxxx-xxxx-xxxxxxxxxxxx" /></div>' +
+            '<div><label>Microsoft Entra Tenant ID (optional)</label><input id="ns-tid" type="text" class="mono" placeholder="xxxxxxxx-xxxx-xxxx-xxxx-xxxxxxxxxxxx" /></div>' +
             '<div><label>Primary Brand Color</label><input id="ns-col" type="color" value="#0F4C5C" style="height:38px;width:80px" /></div>' +
             '<button type="submit" class="btn">Register School</button>' +
           '</form>' +
@@ -818,54 +1244,58 @@
       '</div>' +
 
       '<div class="card">' +
-        '<div class="card-head"><h2 class="card-title">All Registered Schools (' + state.schools.length + ')</h2></div>' +
+        '<div class="card-head"><h2 class="card-title">All Registered Schools (' + ds.schools.length + ')</h2></div>' +
         '<div class="table-wrap"><table><thead><tr><th>School</th><th>Slug</th><th>Entra Tenant ID</th><th>Status</th><th>Action</th></tr></thead><tbody>' +
-        state.schools.map(item =>
-          '<tr><td><strong>' + esc(item.name) + '</strong></td><td class="mono">' + esc(item.slug) + '</td><td class="mono">' + esc(item.entraTid) + '</td>' +
+        (ds.schools.length ? ds.schools.map(item =>
+          '<tr><td><strong>' + esc(item.name) + '</strong></td><td class="mono">' + esc(item.slug) + '</td><td class="mono">' + esc(item.entraTid || '—') + '</td>' +
           '<td><span class="pill ok">' + esc(item.status) + '</span></td>' +
           '<td><button type="button" class="btn sm sec" onclick="switchSchool(\'' + esc(item.id) + '\')">Select School</button></td></tr>'
-        ).join('') +
+        ).join('') : '<tr><td colspan="5" style="text-align:center;color:#64748b">No schools in Supabase yet. Register one above.</td></tr>') +
         '</tbody></table></div>' +
       '</div>';
     }
 
     function renderUsers() {
-      const rows = state.users.filter(u => userFilter === 'all' || u.role === userFilter);
+      const ds = activeData();
+      const rows = ds.users.filter(u => userFilter === 'all' || u.role === userFilter);
       return '' +
       '<div class="card">' +
         '<div class="card-head"><h2 class="card-title">Add Student, Teacher, or School Admin</h2></div>' +
         '<form onsubmit="addUser(event)" class="form-grid" style="align-items:end">' +
           '<div><label>Full Name</label><input id="nu-name" type="text" placeholder="e.g. Sarah Namubiru" required /></div>' +
-          '<div><label>School Email</label><input id="nu-email" type="email" placeholder="sarah@greenwood.edu" required /></div>' +
-          '<div><label>Role</label><select id="nu-role"><option value="student">Student</option><option value="teacher">Teacher</option><option value="school_admin">School Admin</option><option value="super_admin">Super Admin</option></select></div>' +
-          '<div><label>Class / Lab</label><input id="nu-class" type="text" value="Biology Form 3" /></div>' +
-          '<div><button type="submit" class="btn" style="width:100%">Add User</button></div>' +
+          '<div><label>Email</label><input id="nu-email" type="email" placeholder="sarah@greenwood.edu" required /></div>' +
+          '<div><label>Password (min 6 chars for new user)</label><input id="nu-pass" type="password" minlength="6" placeholder="Leave blank if already in Supabase" /></div>' +
+          '<div><label>Role</label><select id="nu-role"><option value="student">Student</option><option value="teacher">Teacher</option><option value="school_admin">School Admin</option></select></div>' +
+          '<div><label>Class / Lab</label><input id="nu-class" type="text" value="General" /></div>' +
+          '<div><button type="submit" class="btn" style="width:100%">' + (isLiveMode() ? 'Create / Assign in Supabase' : 'Add User (Preview)') + '</button></div>' +
         '</form>' +
+        (lastUserActionNote ? '<div style="margin-top:10px;padding:10px;border-radius:8px;background:#f8fafc;border:1px solid #cbd5e1;font-size:12.5px">' + esc(lastUserActionNote) + '</div>' : '') +
       '</div>' +
 
       '<div class="card">' +
         '<div class="card-head">' +
-          '<h2 class="card-title">Directory (' + rows.length + ')</h2>' +
+          '<h2 class="card-title">School Members Directory (' + rows.length + ')</h2>' +
           '<div style="display:flex;gap:6px;flex-wrap:wrap">' +
-            ['all','student','teacher','school_admin','super_admin'].map(r =>
+            ['all','student','teacher','school_admin'].map(r =>
               '<button type="button" class="btn sm ' + (userFilter===r?'':'sec') + '" onclick="userFilter=\'' + r + '\';render()">' + r.replace('_',' ') + '</button>'
             ).join('') +
           '</div>' +
         '</div>' +
-        '<div class="table-wrap"><table><thead><tr><th>Name</th><th>Email</th><th>Role</th><th>Class / Lab</th><th>Status</th><th>Action</th></tr></thead><tbody>' +
-        rows.map(u =>
-          '<tr><td><strong>' + esc(u.name) + '</strong></td><td class="mono">' + esc(u.email) + '</td>' +
+        '<div class="table-wrap"><table><thead><tr><th>Name</th><th>Email</th><th>Role</th><th>Scope</th><th>Status</th><th>Action</th></tr></thead><tbody>' +
+        (rows.length ? rows.map(u =>
+          '<tr><td><strong>' + esc(u.name) + '</strong></td><td class="mono">' + esc(u.email || '—') + '</td>' +
           '<td><span class="pill info">' + esc(u.role) + '</span></td><td>' + esc(u.classOrLab) + '</td>' +
           '<td><span class="pill ' + (u.status==='Active'?'ok':'bad') + '">' + esc(u.status) + '</span></td>' +
           '<td><button type="button" class="btn sm sec" onclick="toggleUserStatus(\'' + esc(u.id) + '\')">' + (u.status==='Active'?'Disable':'Enable') + '</button></td></tr>'
-        ).join('') +
+        ).join('') : '<tr><td colspan="6" style="text-align:center;color:#64748b">No members found for this school in Supabase yet.</td></tr>') +
         '</tbody></table></div>' +
       '</div>';
     }
 
     function renderLabsClasses() {
-      const labs = state.labs.filter(l => l.schoolId === state.activeSchoolId);
-      const classes = state.classes.filter(c => c.schoolId === state.activeSchoolId);
+      const ds = activeData();
+      const labs = ds.labs.filter(l => !l.schoolId || l.schoolId === ds.activeSchoolId);
+      const classes = ds.classes.filter(c => !c.schoolId || c.schoolId === ds.activeSchoolId);
       return '' +
       '<div class="grid2">' +
         '<div class="card">' +
@@ -876,29 +1306,30 @@
             '<button type="submit" class="btn">Add Lab</button>' +
           '</form>' +
           '<div class="table-wrap"><table><thead><tr><th>Lab Name</th><th>Location</th></tr></thead><tbody>' +
-          labs.map(l => '<tr><td><strong>' + esc(l.name) + '</strong></td><td>' + esc(l.location) + '</td></tr>').join('') +
+          (labs.length ? labs.map(l => '<tr><td><strong>' + esc(l.name) + '</strong></td><td>' + esc(l.location) + '</td></tr>').join('') : '<tr><td colspan="2" style="text-align:center;color:#64748b">No labs yet.</td></tr>') +
           '</tbody></table></div>' +
         '</div>' +
 
         '<div class="card">' +
-          '<div class="card-head"><h2 class="card-title">Classes &amp; Teachers (' + classes.length + ')</h2></div>' +
+          '<div class="card-head"><h2 class="card-title">Classes (' + classes.length + ')</h2></div>' +
           '<form onsubmit="addClass(event)" class="form-grid" style="margin-bottom:14px">' +
-            '<input id="nc-name" type="text" placeholder="Class Name (Physics S3)" required />' +
-            '<input id="nc-teach" type="email" placeholder="Teacher Email" required />' +
+            '<input id="nc-name" type="text" placeholder="Class Name (e.g. Physics S3)" required />' +
+            '<input id="nc-teach" type="text" placeholder="Grade / Subject (e.g. S3 Science)" />' +
             '<button type="submit" class="btn">Add Class</button>' +
           '</form>' +
-          '<div class="table-wrap"><table><thead><tr><th>Class</th><th>Assigned Teacher</th><th>Students</th></tr></thead><tbody>' +
-          classes.map(c => '<tr><td><strong>' + esc(c.name) + '</strong></td><td class="mono">' + esc(c.teacherEmail) + '</td><td>' + c.studentCount + '</td></tr>').join('') +
+          '<div class="table-wrap"><table><thead><tr><th>Class</th><th>Grade / Teacher</th><th>Students</th></tr></thead><tbody>' +
+          (classes.length ? classes.map(c => '<tr><td><strong>' + esc(c.name) + '</strong></td><td class="mono">' + esc(c.teacherEmail) + '</td><td>' + c.studentCount + '</td></tr>').join('') : '<tr><td colspan="3" style="text-align:center;color:#64748b">No classes yet.</td></tr>') +
           '</tbody></table></div>' +
         '</div>' +
       '</div>';
     }
 
     function renderDevices() {
+      const ds = activeData();
       return '' +
       '<div class="card">' +
         '<div class="card-head">' +
-          '<h2 class="card-title">Managed Android Fleet (' + state.devices.length + ')</h2>' +
+          '<h2 class="card-title">Managed Android Fleet (' + ds.devices.length + ')</h2>' +
           '<div style="display:flex;gap:8px;flex-wrap:wrap">' +
             '<button type="button" class="btn sm green" onclick="bulkCommand(\'SYNC_APPS\')">Sync All</button>' +
             '<button type="button" class="btn sm red" onclick="bulkCommand(\'LOCK_DEVICE\')">Lock All</button>' +
@@ -906,57 +1337,86 @@
           '</div>' +
         '</div>' +
         '<div class="table-wrap"><table><thead><tr><th>ID / Label</th><th>Model &amp; OS</th><th>Lab</th><th>Student</th><th>Status</th><th>Actions</th></tr></thead><tbody>' +
-        state.devices.map(d =>
+        (ds.devices.length ? ds.devices.map(d =>
           '<tr><td><strong>' + esc(d.label) + '</strong><br/><span class="mono" style="color:#64748b">' + esc(d.id) + ' &middot; ' + esc(d.policyVer) + '</span></td>' +
           '<td>' + esc(d.model) + '<br/><span style="font-size:11.5px;color:#64748b">' + esc(d.os) + '</span></td>' +
           '<td>' + esc(d.lab) + '</td>' +
           '<td>' + (d.student ? esc(d.student) : '<span style="color:#94a3b8">Signed out</span>') + '</td>' +
-          '<td><span class="pill ' + (d.status==='Online'?'ok':(d.status==='Locked'?'bad':'warn')) + '">' + esc(d.status) + '</span></td>' +
+          '<td><span class="pill ' + (d.status==='Online'?'ok':(d.status==='Locked'||d.status==='Revoked'?'bad':'warn')) + '">' + esc(d.status) + '</span></td>' +
           '<td style="display:flex;gap:6px;flex-wrap:wrap">' +
             '<button type="button" class="btn sm sec" onclick="deviceCmd(\'' + esc(d.id) + '\', \'' + (d.locked?'UNLOCK_DEVICE':'LOCK_DEVICE') + '\')">' + (d.locked?'Unlock':'Lock') + '</button>' +
             '<button type="button" class="btn sm sec" onclick="deviceCmd(\'' + esc(d.id) + '\', \'FORCE_LOGOUT\')">Logout</button>' +
           '</td></tr>'
-        ).join('') +
+        ).join('') : '<tr><td colspan="6" style="text-align:center;color:#64748b">No real Android devices enrolled in Supabase yet. Generate a token on the Enrollment page and enter it in the APK.</td></tr>') +
         '</tbody></table></div>' +
       '</div>';
     }
 
+    function copyText(val, label) {
+      if (navigator.clipboard && navigator.clipboard.writeText) {
+        navigator.clipboard.writeText(val).then(() => showToast((label || 'Text') + ' copied!')).catch(() => showToast(val));
+      } else {
+        showToast(val);
+      }
+    }
+
     function renderEnrollment() {
+      const ds = activeData();
+      const labs = ds.labs.filter(l => !l.schoolId || l.schoolId === ds.activeSchoolId);
       return '' +
       '<div class="grid2">' +
         '<div class="card">' +
-          '<div class="card-head"><h2 class="card-title">Create Enrollment Token &amp; QR Payload</h2></div>' +
+          '<div class="card-head"><h2 class="card-title">Create Real Enrollment Token</h2></div>' +
           '<form onsubmit="createToken(event)" style="display:grid;gap:12px">' +
-            '<div><label>Target Lab</label><input id="et-lab" type="text" value="Computer Lab 1" required /></div>' +
+            '<div><label>Target Lab</label>' +
+              (isLiveMode()
+                ? '<select id="et-lab"><option value="">Any / Unassigned</option>' + labs.map(l => '<option value="' + esc(l.id) + '">' + esc(l.name) + '</option>').join('') + '</select>'
+                : '<input id="et-lab" type="text" value="Computer Lab 1" required />') +
+            '</div>' +
+            '<div><label>Label Prefix (optional)</label><input id="et-prefix" type="text" placeholder="e.g. LAB1" maxlength="32" /></div>' +
             '<div><label>Max Uses</label><input id="et-max" type="number" value="25" min="1" max="500" /></div>' +
-            '<button type="submit" class="btn">Generate 72h Token</button>' +
+            '<button type="submit" class="btn">' + (isLiveMode() ? 'Generate Real Supabase Token (72h)' : 'Generate Preview Token') + '</button>' +
           '</form>' +
-          '<div style="margin-top:14px;background:#f8fafc;border:1px solid var(--border);border-radius:8px;padding:10px;overflow-x:auto" class="mono">' +
-            'adb shell dpm set-device-owner com.proca.mdm/.admin.ProcaDeviceAdminReceiver' +
-          '</div>' +
+          (lastGeneratedToken ? '<div style="margin-top:14px;background:#f0fdf4;border:1px solid #86efac;border-radius:10px;padding:12px;display:grid;gap:8px">' +
+            '<div style="font-weight:700;color:#166534;font-size:13px">&#9989; Real Token Confirmed by Supabase (copy now — stored hashed in DB):</div>' +
+            '<div class="mono" style="background:#fff;padding:8px;border-radius:6px;border:1px solid #bbf7d0;word-break:break-all">' + esc(lastGeneratedToken.token) + '</div>' +
+            '<div style="display:flex;gap:8px;flex-wrap:wrap">' +
+              '<button type="button" class="btn sm green" onclick="copyText(\'' + esc(lastGeneratedToken.token) + '\', \'Enrollment Token\')">Copy Token</button>' +
+            '</div>' +
+          '</div>' : '') +
         '</div>' +
 
-        '<div class="card">' +
-          '<div class="card-head"><h2 class="card-title">Quick-Enroll Test Device</h2></div>' +
-          '<form onsubmit="enrollTestDevice(event)" style="display:grid;gap:12px">' +
-            '<div><label>Device Label</label><input id="ed-label" type="text" placeholder="Samsung A15 - Lab 3" required /></div>' +
-            '<div><label>Model</label><input id="ed-model" type="text" value="Samsung Galaxy A15" required /></div>' +
-            '<div><label>Assign Lab</label><input id="ed-lab" type="text" value="Computer Lab 1" /></div>' +
-            '<button type="submit" class="btn green">Enroll Device</button>' +
-          '</form>' +
-        '</div>' +
+        (isLiveMode()
+          ? '<div class="card">' +
+              '<div class="card-head"><h2 class="card-title">Enroll Your Android Phone</h2></div>' +
+              '<p style="font-size:13px;color:#475569;line-height:1.6">1. Generate a real token on the left (starts with <span class="mono">proca_enr_...</span>).<br/>2. Open the installed <strong>Proca MDM</strong> APK on your Android phone.<br/>3. Paste the token and tap <strong>Enroll Device</strong>. Your real phone will appear automatically under <strong>Android Devices</strong>.</p>' +
+              '<div style="margin-top:10px;background:#f8fafc;border:1px solid var(--border);border-radius:8px;padding:10px;overflow-x:auto" class="mono">' +
+                'adb shell dpm set-device-owner com.proca.mdm/.admin.ProcaDeviceAdminReceiver' +
+              '</div>' +
+            '</div>'
+          : '<div class="card">' +
+              '<div class="card-head"><h2 class="card-title">Quick-Enroll Test Device (Preview Only)</h2></div>' +
+              '<form onsubmit="enrollTestDevice(event)" style="display:grid;gap:12px">' +
+                '<div><label>Device Label</label><input id="ed-label" type="text" placeholder="Samsung A15 - Lab 3" required /></div>' +
+                '<div><label>Model</label><input id="ed-model" type="text" value="Samsung Galaxy A15" required /></div>' +
+                '<div><label>Assign Lab</label><input id="ed-lab" type="text" value="Computer Lab 1" /></div>' +
+                '<button type="submit" class="btn green">Add Preview Device</button>' +
+              '</form>' +
+            '</div>') +
       '</div>' +
 
       '<div class="card">' +
-        '<div class="card-head"><h2 class="card-title">Active Enrollment Tokens</h2></div>' +
-        '<div class="table-wrap"><table><thead><tr><th>Token</th><th>Lab</th><th>Usage</th><th>Expires</th></tr></thead><tbody>' +
-        state.tokens.map(t => '<tr><td class="mono"><strong>' + esc(t.code) + '</strong></td><td>' + esc(t.lab) + '</td><td>' + esc(t.uses) + '</td><td>' + esc(t.expires) + '</td></tr>').join('') +
+        '<div class="card-head"><h2 class="card-title">' + (isLiveMode() ? 'Supabase Enrollment Tokens (' + ds.tokens.length + ')' : 'Preview Enrollment Tokens') + '</h2></div>' +
+        '<div class="table-wrap"><table><thead><tr><th>Token / Record</th><th>Lab</th><th>Usage</th><th>Expires</th></tr></thead><tbody>' +
+        (ds.tokens.length ? ds.tokens.map(t => '<tr><td class="mono"><strong>' + esc(t.code) + '</strong></td><td>' + esc(t.lab) + '</td><td>' + esc(t.uses) + '</td><td>' + esc(t.expires) + '</td></tr>').join('')
+          : '<tr><td colspan="4" style="text-align:center;color:#64748b">No enrollment tokens created in Supabase yet.</td></tr>') +
         '</tbody></table></div>' +
       '</div>';
     }
 
     function renderPolicies() {
-      const p = state.policy;
+      const ds = activeData();
+      const p = ds.policy;
       return '' +
       '<div class="card">' +
         '<div class="card-head">' +
@@ -967,6 +1427,12 @@
           '<div><label>Policy Scope</label><select id="pol-scope"><option value="school"' + (p.scope==='school'?' selected':'') + '>School-Wide</option><option value="lab"' + (p.scope==='lab'?' selected':'') + '>Lab Policy</option><option value="class"' + (p.scope==='class'?' selected':'') + '>Class Policy</option></select></div>' +
           '<div><label>Mode</label><select id="pol-mode"><option value="allowlist"' + (p.mode==='allowlist'?' selected':'') + '>Allowlist (Approved Apps Only)</option><option value="blocklist"' + (p.mode==='blocklist'?' selected':'') + '>Blocklist</option></select></div>' +
           '<div><label>Offline Lease (days)</label><input id="pol-lease" type="number" value="' + p.leaseDays + '" /></div>' +
+        '</div>' +
+        '<div style="margin-bottom:14px">' +
+          '<label style="display:flex;align-items:center;gap:8px;cursor:pointer;font-size:13px">' +
+            '<input id="pol-exit" type="checkbox"' + (p.adminExitEnabled !== false ? ' checked' : '') + ' /> ' +
+            'Allow Admin Exit to Normal Phone (5-tap logo + Master Admin PIN)' +
+          '</label>' +
         '</div>' +
         '<div class="grid2">' +
           '<div><label>Allowed App Packages (one per line)</label><textarea id="pol-allow" rows="5" class="mono">' + esc(p.allowedPackages) + '</textarea></div>' +
@@ -980,12 +1446,13 @@
     }
 
     function renderCommands() {
+      const ds = activeData();
       return '' +
       '<div class="card">' +
         '<div class="card-head"><h2 class="card-title">Issue Signed Device Command</h2></div>' +
         '<form onsubmit="sendCustomCommand(event)" class="form-grid" style="align-items:end">' +
           '<div><label>Target Device</label><select id="cmd-dev"><option value="ALL">All Active Devices</option>' +
-            state.devices.map(d => '<option value="' + esc(d.id) + '">' + esc(d.label) + '</option>').join('') +
+            ds.devices.map(d => '<option value="' + esc(d.id) + '">' + esc(d.label) + '</option>').join('') +
           '</select></div>' +
           '<div><label>Command</label><select id="cmd-type"><option>SYNC_APPS</option><option>SYNC_POLICY</option><option>LOCK_DEVICE</option><option>UNLOCK_DEVICE</option><option>FORCE_LOGOUT</option><option>RESTART</option><option>OPEN_URLS</option></select></div>' +
           '<div><label>Optional Lesson URL (for OPEN_URLS)</label><input id="cmd-url" type="url" placeholder="https://classroom.greenwood.edu" /></div>' +
@@ -995,13 +1462,15 @@
       '<div class="card">' +
         '<div class="card-head"><h2 class="card-title">Recent Signed Commands</h2></div>' +
         '<div class="table-wrap"><table><thead><tr><th>Seq</th><th>Device</th><th>Command</th><th>Actor</th><th>Status</th><th>Time</th></tr></thead><tbody>' +
-        state.commands.map(c => '<tr><td class="mono">#' + c.seq + '</td><td>' + esc(c.device) + '</td><td class="mono"><strong>' + esc(c.type) + '</strong></td><td>' + esc(c.actor) + '</td><td><span class="pill ok">' + esc(c.status) + '</span></td><td>' + esc(c.time) + '</td></tr>').join('') +
+        (ds.commands.length ? ds.commands.map(c => '<tr><td class="mono">#' + c.seq + '</td><td>' + esc(c.device) + '</td><td class="mono"><strong>' + esc(c.type) + '</strong></td><td>' + esc(c.actor) + '</td><td><span class="pill ok">' + esc(c.status) + '</span></td><td>' + esc(c.time) + '</td></tr>').join('')
+          : '<tr><td colspan="6" style="text-align:center;color:#64748b">No commands issued yet.</td></tr>') +
         '</tbody></table></div>' +
       '</div>';
     }
 
     function renderSessions() {
-      const active = state.devices.filter(d => d.student);
+      const ds = activeData();
+      const active = ds.devices.filter(d => d.student);
       return '' +
       '<div class="card">' +
         '<div class="card-head"><h2 class="card-title">Live Student Sessions (' + active.length + ')</h2></div>' +
@@ -1017,6 +1486,7 @@
     }
 
     function renderStorage() {
+      const ds = activeData();
       return '' +
       '<div class="card">' +
         '<div class="card-head"><h2 class="card-title">School Assets &amp; Storage (<span class="mono">school-assets</span>)</h2></div>' +
@@ -1026,91 +1496,100 @@
           '<div><button type="submit" class="btn">Register Asset Path</button></div>' +
         '</form>' +
         '<div class="table-wrap"><table><thead><tr><th>File</th><th>Kind</th><th>Storage Path</th><th>Size</th></tr></thead><tbody>' +
-        state.assets.map(a => '<tr><td><strong>' + esc(a.name) + '</strong></td><td>' + esc(a.kind) + '</td><td class="mono">' + esc(a.path) + '</td><td>' + esc(a.size) + '</td></tr>').join('') +
+        (ds.assets || []).map(a => '<tr><td><strong>' + esc(a.name) + '</strong></td><td>' + esc(a.kind) + '</td><td class="mono">' + esc(a.path) + '</td><td>' + esc(a.size) + '</td></tr>').join('') +
         '</tbody></table></div>' +
       '</div>';
     }
 
     function renderAudit() {
+      const ds = activeData();
       return '' +
       '<div class="card">' +
         '<div class="card-head"><h2 class="card-title">Immutable Audit Logs</h2><button type="button" class="btn sm sec" onclick="exportCsv()">Export CSV</button></div>' +
         '<div class="table-wrap"><table><thead><tr><th>Event</th><th>Details</th><th>Time</th></tr></thead><tbody>' +
-        state.activities.map(a => '<tr><td><strong>' + esc(a.title) + '</strong></td><td>' + esc(a.detail) + '</td><td>' + esc(a.time) + '</td></tr>').join('') +
+        (ds.activities.length ? ds.activities.map(a => '<tr><td><strong>' + esc(a.title) + '</strong></td><td>' + esc(a.detail) + '</td><td>' + esc(a.time) + '</td></tr>').join('')
+          : '<tr><td colspan="3" style="text-align:center;color:#64748b">No audit logs recorded yet.</td></tr>') +
         '</tbody></table></div>' +
       '</div>';
     }
 
     function renderReports() {
-      const online = state.devices.filter(d => d.status === 'Online').length;
+      const ds = activeData();
+      const online = ds.devices.filter(d => d.status === 'Online').length;
       return '' +
       '<div class="grid2">' +
-        '<div class="card"><h2 class="card-title" style="margin-bottom:8px">Fleet Compliance Summary</h2><p style="font-size:13px;color:#475569">Online devices: <strong>' + online + ' / ' + state.devices.length + '</strong> &middot; Active School Policy: <strong>' + esc(state.policy.schoolVer) + '</strong></p><button type="button" class="btn" onclick="exportJsonBackup()">Download Full JSON Snapshot</button></div>' +
+        '<div class="card"><h2 class="card-title" style="margin-bottom:8px">Fleet Compliance Summary</h2><p style="font-size:13px;color:#475569">Online devices: <strong>' + online + ' / ' + ds.devices.length + '</strong> &middot; Active School Policy: <strong>' + esc(ds.policy.schoolVer) + '</strong></p><button type="button" class="btn" onclick="exportJsonBackup()">Download Full JSON Snapshot</button></div>' +
         '<div class="card"><h2 class="card-title" style="margin-bottom:8px">Export Device &amp; Session Report</h2><p style="font-size:13px;color:#475569">Generates a spreadsheet-ready CSV of enrolled devices, labs, and active users.</p><button type="button" class="btn sec" onclick="exportCsv()">Download Devices CSV</button></div>' +
       '</div>';
     }
 
     function renderSystemConfig() {
+      const ds = activeData();
       return '' +
       '<div class="grid2">' +
         '<div class="card">' +
-          '<div class="card-head"><h2 class="card-title">Supabase &amp; Auth Configuration</h2></div>' +
-          '<p style="font-size:13px;color:#475569;word-break:break-all">Project URL: <span class="mono">' + SB_URL + '</span></p>' +
-          '<div style="display:grid;gap:10px;margin-top:12px">' +
-            '<div><label>Login &amp; Access Control</label><input id="cfg-login" type="text" value="' + esc(state.security.loginControl) + '" /></div>' +
-            '<div><label>Backup Schedule</label><input id="cfg-bak" type="text" value="' + esc(state.security.backupFrequency) + '" /></div>' +
+          '<div class="card-head"><h2 class="card-title">Live Supabase Account Session</h2></div>' +
+          '<p style="font-size:13px;color:#475569">Sign in with your real Supabase user account (<span class="mono">' + esc(SB_URL) + '</span>) so all schools, tokens, users, PINs, and policies save directly to Postgres.</p>' +
+          '<form onsubmit="connectSupabase(event)" style="display:grid;gap:10px">' +
+            '<div><label>Email</label><input id="live-em" type="email" value="' + esc(liveAuth.email || 'nassaaziharriet61@gmail.com') + '" required /></div>' +
+            '<div><label>Password</label><input id="live-pw" type="password" placeholder="Enter your Supabase password" required /></div>' +
             '<div style="display:flex;gap:8px;flex-wrap:wrap">' +
-              '<button type="button" class="btn" onclick="saveSysConfig()">Save Configuration</button>' +
-              '<button type="button" class="btn sec" onclick="exportJsonBackup()">Backup JSON</button>' +
-              '<button type="button" class="btn red" onclick="resetDemoData()">Reset Defaults</button>' +
+              '<button type="submit" class="btn green">Connect Live Supabase</button>' +
+              (isLiveMode() ? '<button type="button" class="btn sec" onclick="runDiagnostics()">Verify SQL &amp; Functions</button>' : '') +
+              (isLiveMode() ? '<button type="button" class="btn red" onclick="signOutLive(\'Signed out of Live Supabase.\')">Disconnect</button>' : '') +
             '</div>' +
-          '</div>' +
+          '</form>' +
         '</div>' +
 
         '<div class="card">' +
-          '<div class="card-head"><h2 class="card-title">Live Supabase Account Session</h2></div>' +
-          '<p style="font-size:13px;color:#475569">Sign in to connect this dashboard directly to your live Supabase database.</p>' +
-          '<form onsubmit="connectSupabase(event)" style="display:grid;gap:10px">' +
-            '<div><label>Email</label><input id="live-em" type="email" value="nassaaziharriet61@gmail.com" required /></div>' +
-            '<div><label>Password</label><input id="live-pw" type="password" required /></div>' +
-            '<button type="submit" class="btn green">Connect Live Supabase</button>' +
-          '</form>' +
+          '<div class="card-head"><h2 class="card-title">System Configuration</h2></div>' +
+          '<div style="display:grid;gap:10px;margin-top:12px">' +
+            '<div><label>Login &amp; Access Control</label><input id="cfg-login" type="text" value="' + esc(ds.security.loginControl) + '" /></div>' +
+            '<div><label>Backup Schedule</label><input id="cfg-bak" type="text" value="' + esc(ds.security.backupFrequency) + '" /></div>' +
+            '<div style="display:flex;gap:8px;flex-wrap:wrap">' +
+              '<button type="button" class="btn" onclick="saveSysConfig()">Save Configuration</button>' +
+              '<button type="button" class="btn sec" onclick="exportJsonBackup()">Backup JSON</button>' +
+              '<button type="button" class="btn red" onclick="resetDemoData()">Reset Local Demo</button>' +
+            '</div>' +
+          '</div>' +
         '</div>' +
       '</div>';
     }
 
     function renderSecurity() {
+      const ds = activeData();
       return '' +
       '<div class="grid2">' +
         '<div class="card">' +
           '<div class="card-head"><h2 class="card-title">Offline Master Admin PIN</h2></div>' +
-          '<p style="font-size:13px;color:#475569">Current Master PIN: <strong class="mono">' + esc(state.security.masterPin) + '</strong></p>' +
+          '<p style="font-size:13px;color:#475569">Status: <strong class="mono">' + esc(ds.security.masterPin) + '</strong></p>' +
           '<form onsubmit="updatePin(event)" style="display:flex;gap:10px;margin-top:12px;flex-wrap:wrap">' +
             '<input id="sec-pin" type="text" pattern="\\d{6,12}" placeholder="Enter 6-12 digit PIN" style="flex:1;min-width:160px" required />' +
-            '<button type="submit" class="btn">Update PIN</button>' +
+            '<button type="submit" class="btn">' + (isLiveMode() ? 'Save PIN to Supabase' : 'Update PIN') + '</button>' +
           '</form>' +
         '</div>' +
 
         '<div class="card">' +
           '<div class="card-head"><h2 class="card-title">Ed25519 Signing Keys &amp; Support Mode</h2></div>' +
-          '<p style="font-size:13px;color:#475569">Active Key ID: <strong class="mono">' + esc(state.security.signingKid) + '</strong></p>' +
+          '<p style="font-size:13px;color:#475569">Active Key ID: <strong class="mono">' + esc(ds.security.signingKid) + '</strong></p>' +
           '<div style="display:flex;gap:10px;margin-top:12px;flex-wrap:wrap">' +
             '<button type="button" class="btn" onclick="rotateKey()">Rotate Ed25519 Key</button>' +
-            '<button type="button" class="btn sec" onclick="toggleSupport()">' + (state.security.supportMode ? 'End Support Mode' : 'Start Audited Support Mode') + '</button>' +
+            '<button type="button" class="btn sec" onclick="toggleSupport()">' + (ds.security.supportMode ? 'End Support Mode' : 'Start Audited Support Mode') + '</button>' +
           '</div>' +
         '</div>' +
       '</div>';
     }
 
     function renderNotifications() {
+      const ds = activeData();
       return '' +
       '<div class="card">' +
         '<div class="card-head"><h2 class="card-title">Notifications &amp; Alerts</h2><button type="button" class="btn sm sec" onclick="markAllRead()">Mark All Read</button></div>' +
         '<div class="table-wrap"><table><thead><tr><th>Severity</th><th>Alert</th><th>Details</th><th>State</th></tr></thead><tbody>' +
-        state.notifications.map(n =>
+        (ds.notifications.length ? ds.notifications.map(n =>
           '<tr><td><span class="pill ' + (n.level==='High'?'bad':(n.level==='Medium'?'warn':'info')) + '">' + esc(n.level) + '</span></td>' +
           '<td><strong>' + esc(n.title) + '</strong></td><td>' + esc(n.detail) + '</td><td>' + (n.read?'Read':'Unread') + '</td></tr>'
-        ).join('') +
+        ).join('') : '<tr><td colspan="4" style="text-align:center;color:#64748b">No alerts right now.</td></tr>') +
         '</tbody></table></div>' +
       '</div>';
     }
@@ -1118,11 +1597,11 @@
     function renderHelp() {
       return '' +
       '<div class="card">' +
-        '<h2 class="card-title" style="margin-bottom:10px">PROCA Android APK &amp; Setup Guide</h2>' +
+        '<h2 class="card-title" style="margin-bottom:10px">PROCA Live Supabase &amp; Android Setup Guide</h2>' +
         '<p style="font-size:13px;color:#475569;line-height:1.7">' +
-          '1. <strong>Configure right here:</strong> Use this dashboard on mobile or desktop to set schools, students, teachers, labs, and Chrome policies.<br/>' +
-          '2. <strong>Enforce on real student phones (APK required):</strong> Download <span class="mono">proca-android-mdm.zip</span> from the Downloads tab. Build the <span class="mono">.apk</span> using Android Studio or the included GitHub Actions workflow (<span class="mono">.github/workflows/build-apk.yml</span>).<br/>' +
-          '3. <strong>Enroll phone as Device Owner:</strong> Install the APK on a fresh Android device and scan your Enrollment Token QR code or run <span class="mono">adb shell dpm set-device-owner com.proca.mdm/.admin.ProcaDeviceAdminReceiver</span>.' +
+          '1. <strong>Connect Live Supabase:</strong> Open <strong>System Configuration</strong> and sign in with your Supabase email &amp; password so the green <strong>LIVE SUPABASE CONNECTED</strong> bar appears.<br/>' +
+          '2. <strong>Verify SQL &amp; Functions:</strong> Click <strong>Verify SQL &amp; Functions</strong> in the green bar to confirm your database tables, <span class="mono">platform_admins</span> row, and Edge Functions.<br/>' +
+          '3. <strong>Create Real Token &amp; Enroll APK:</strong> Set your Master Admin PIN, publish your policy, generate a real <span class="mono">proca_enr_...</span> token under <strong>Enrollment</strong>, and paste it into the Android APK.' +
         '</p>' +
       '</div>';
     }
@@ -1147,64 +1626,234 @@
         notifications: renderNotifications,
         help: renderHelp
       };
-      document.getElementById('view-root').innerHTML = (map[currentSection] || renderDashboard)();
+      document.getElementById('view-root').innerHTML = renderModeBanner() + (map[currentSection] || renderDashboard)();
     }
 
-    function addSchool(e) {
+    async function addSchool(e) {
       e.preventDefault();
       const name = document.getElementById('ns-name').value.trim();
-      const tid = document.getElementById('ns-tid').value.trim() || '00000000-0000-0000-0000-000000000000';
+      const tid = document.getElementById('ns-tid').value.trim();
       const col = document.getElementById('ns-col').value;
+      const slug = name.toLowerCase().replace(/[^a-z0-9]+/g,'-').replace(/^-|-$/g,'') || ('school-' + Date.now());
+      if (isLiveMode()) {
+        try {
+          const rows = await sbFetch('/rest/v1/schools', {
+            method: 'POST',
+            headers: { 'Prefer': 'return=representation' },
+            body: JSON.stringify({ name, slug, entra_tenant_id: tid || null, is_active: true })
+          });
+          const created = Array.isArray(rows) ? rows[0] : rows;
+          if (created && created.id) {
+            await sbFetch('/rest/v1/school_branding?school_id=eq.' + created.id, {
+              method: 'PATCH',
+              body: JSON.stringify({ primary_color: col })
+            }).catch(() => {});
+            await sbFetch('/rest/v1/memberships?on_conflict=school_id,user_id', {
+              method: 'POST',
+              headers: { 'Prefer': 'resolution=merge-duplicates,return=minimal' },
+              body: JSON.stringify({ school_id: created.id, user_id: liveUserMeta.id, role: 'school_admin', is_active: true })
+            }).catch(() => {});
+            liveState.activeSchoolId = created.id;
+          }
+          await syncFromSupabase('School saved in Supabase: ' + name);
+        } catch (err) {
+          showToast('Supabase error: ' + err.message);
+        }
+        return;
+      }
       const id = 'sch-' + Date.now();
-      state.schools.unshift({ id, name, slug: name.toLowerCase().replace(/[^a-z0-9]+/g,'-'), entraTid: tid, primaryColor: col, secondaryColor: '#1E293B', accentColor: '#38BDF8', welcomeTitle: 'Welcome to ' + name, tagline: 'Managed by Proca', status: 'Active' });
+      state.schools.unshift({ id, name, slug, entraTid: tid || '00000000-0000-0000-0000-000000000000', primaryColor: col, secondaryColor: '#1E293B', accentColor: '#38BDF8', welcomeTitle: 'Welcome to ' + name, tagline: 'Managed by Proca', status: 'Active' });
       state.activeSchoolId = id;
       addActivity('#2563eb', 'School registered', name);
       persist('Registered ' + name);
     }
-    function saveSchoolConfig(e) {
+
+    async function saveSchoolConfig(e) {
       e.preventDefault();
       const s = getActiveSchool();
-      s.name = document.getElementById('sc-name').value.trim();
-      s.welcomeTitle = document.getElementById('sc-title').value.trim();
-      s.tagline = document.getElementById('sc-tag').value.trim();
-      s.entraTid = document.getElementById('sc-tid').value.trim();
-      s.primaryColor = document.getElementById('sc-p').value;
-      s.secondaryColor = document.getElementById('sc-sec').value;
-      s.accentColor = document.getElementById('sc-acc').value;
+      const name = document.getElementById('sc-name').value.trim();
+      const welcomeTitle = document.getElementById('sc-title').value.trim();
+      const tagline = document.getElementById('sc-tag').value.trim();
+      const entraTid = document.getElementById('sc-tid').value.trim();
+      const primaryColor = document.getElementById('sc-p').value;
+      const secondaryColor = document.getElementById('sc-sec').value;
+      const accentColor = document.getElementById('sc-acc').value;
+      if (isLiveMode()) {
+        if (!s.id) return showToast('Register or select a school first.');
+        try {
+          await sbFetch('/rest/v1/schools?id=eq.' + s.id, {
+            method: 'PATCH',
+            body: JSON.stringify({ name, entra_tenant_id: entraTid || null })
+          });
+          await sbFetch('/rest/v1/school_branding?school_id=eq.' + s.id, {
+            method: 'PATCH',
+            body: JSON.stringify({
+              welcome_title: welcomeTitle,
+              tagline,
+              primary_color: primaryColor,
+              secondary_color: secondaryColor,
+              accent_color: accentColor
+            })
+          });
+          await syncFromSupabase('Saved school configuration to Supabase.');
+        } catch (err) {
+          showToast('Save failed: ' + err.message);
+        }
+        return;
+      }
+      s.name = name; s.welcomeTitle = welcomeTitle; s.tagline = tagline; s.entraTid = entraTid;
+      s.primaryColor = primaryColor; s.secondaryColor = secondaryColor; s.accentColor = accentColor;
       addActivity('#2563eb', 'School configured', s.name);
       persist('Saved school configuration.');
     }
-    function addUser(e) {
+
+    async function addUser(e) {
       e.preventDefault();
       const name = document.getElementById('nu-name').value.trim();
       const email = document.getElementById('nu-email').value.trim();
+      const password = (document.getElementById('nu-pass')?.value || '').trim();
       const role = document.getElementById('nu-role').value;
       const classOrLab = document.getElementById('nu-class').value.trim();
+
+      if (isLiveMode()) {
+        const sid = liveState.activeSchoolId;
+        if (!sid) return showToast('Select or register a school first.');
+        lastUserActionNote = '';
+        try {
+          let targetUserId = null;
+          if (password) {
+            const signRes = await fetch(SB_URL + '/auth/v1/signup', {
+              method: 'POST',
+              headers: { 'apikey': SB_ANON, 'Content-Type': 'application/json' },
+              body: JSON.stringify({ email, password, data: { full_name: name } })
+            });
+            const signData = await signRes.json().catch(() => ({}));
+            if (!signRes.ok) throw new Error(signData.msg || signData.error_description || 'Supabase signup failed');
+            if (signData.user && signData.user.id) {
+              targetUserId = signData.user.id;
+              if (signData.access_token) {
+                await fetch(SB_URL + '/rest/v1/profiles?on_conflict=id', {
+                  method: 'POST',
+                  headers: {
+                    'apikey': SB_ANON,
+                    'Authorization': 'Bearer ' + signData.access_token,
+                    'Content-Type': 'application/json',
+                    'Prefer': 'resolution=merge-duplicates,return=minimal'
+                  },
+                  body: JSON.stringify({ id: targetUserId, email, full_name: name })
+                }).catch(() => {});
+              } else {
+                lastUserActionNote = 'Created Supabase Auth user for ' + email + '. Note: Supabase has email confirmation turned ON — check inbox or confirm the user in Supabase Dashboard -> Authentication -> Users, then click Assign.';
+              }
+            }
+          }
+          const profs = await sbFetch('/rest/v1/profiles?email=ilike.' + encodeURIComponent(email) + '&select=id,email').catch(() => []);
+          const resolvedId = (profs && profs[0] && profs[0].id) || targetUserId;
+          if (!resolvedId) {
+            lastUserActionNote = 'No existing profile found for ' + email + '. Enter a password above to register them, or have them sign in once via Microsoft 365.';
+            render();
+            return showToast('User not found in profiles yet.');
+          }
+          await sbFetch('/rest/v1/memberships?on_conflict=school_id,user_id', {
+            method: 'POST',
+            headers: { 'Prefer': 'resolution=merge-duplicates,return=minimal' },
+            body: JSON.stringify({ school_id: sid, user_id: resolvedId, role, is_active: true })
+          }).catch((memErr) => {
+            if (!lastUserActionNote) {
+              lastUserActionNote = 'Supabase Auth account created, but profile row is waiting until user confirms email or signs in once (' + memErr.message + ').';
+            }
+            throw memErr;
+          });
+          lastUserActionNote = 'Confirmed in Supabase: ' + email + ' assigned as ' + role + '.';
+          await syncFromSupabase('Added ' + email + ' (' + role + ') in Supabase.');
+        } catch (err) {
+          showToast(err.message);
+          render();
+        }
+        return;
+      }
+
       state.users.unshift({ id: 'u-' + Date.now(), schoolId: state.activeSchoolId, name, email, role, classOrLab, status: 'Active' });
       addActivity('#7c3aed', 'New user added', role + ' ' + name);
-      persist('Added ' + name + ' (' + role + ')');
+      persist('Added ' + name + ' (' + role + ') in Preview Mode');
     }
-    function toggleUserStatus(id) {
+
+    async function toggleUserStatus(id) {
+      if (isLiveMode()) {
+        const u = liveState.users.find(x => x.id === id);
+        if (!u) return;
+        try {
+          await sbFetch('/rest/v1/memberships?id=eq.' + id, {
+            method: 'PATCH',
+            body: JSON.stringify({ is_active: u.status !== 'Active' })
+          });
+          await syncFromSupabase('Updated user access status in Supabase.');
+        } catch (err) {
+          showToast('Update failed: ' + err.message);
+        }
+        return;
+      }
       state.users = state.users.map(u => u.id === id ? Object.assign({}, u, { status: u.status === 'Active' ? 'Disabled' : 'Active' }) : u);
       persist('Updated user access status.');
     }
-    function addLab(e) {
+
+    async function addLab(e) {
       e.preventDefault();
       const name = document.getElementById('nl-name').value.trim();
       const location = document.getElementById('nl-loc').value.trim() || 'Main Campus';
+      if (isLiveMode()) {
+        if (!liveState.activeSchoolId) return showToast('Select or register a school first.');
+        try {
+          await sbFetch('/rest/v1/labs', {
+            method: 'POST',
+            body: JSON.stringify({ school_id: liveState.activeSchoolId, name, location })
+          });
+          await syncFromSupabase('Added lab in Supabase: ' + name);
+        } catch (err) {
+          showToast('Lab creation failed: ' + err.message);
+        }
+        return;
+      }
       state.labs.unshift({ id: 'lab-' + Date.now(), schoolId: state.activeSchoolId, name, location });
       addActivity('#2563eb', 'Lab created', name);
       persist('Added lab ' + name);
     }
-    function addClass(e) {
+
+    async function addClass(e) {
       e.preventDefault();
       const name = document.getElementById('nc-name').value.trim();
       const teacherEmail = document.getElementById('nc-teach').value.trim();
+      if (isLiveMode()) {
+        if (!liveState.activeSchoolId) return showToast('Select or register a school first.');
+        try {
+          await sbFetch('/rest/v1/classes', {
+            method: 'POST',
+            body: JSON.stringify({ school_id: liveState.activeSchoolId, name, grade_level: teacherEmail || null })
+          });
+          await syncFromSupabase('Created class in Supabase: ' + name);
+        } catch (err) {
+          showToast('Class creation failed: ' + err.message);
+        }
+        return;
+      }
       state.classes.unshift({ id: 'cls-' + Date.now(), schoolId: state.activeSchoolId, name, teacherEmail, studentCount: 0 });
       addActivity('#7c3aed', 'Class created', name);
       persist('Created class ' + name);
     }
-    function deviceCmd(id, type) {
+
+    async function deviceCmd(id, type) {
+      if (isLiveMode()) {
+        try {
+          await sbFetch('/functions/v1/issue-command', {
+            method: 'POST',
+            body: JSON.stringify({ device_ids: [id], command_type: type, payload: {} })
+          });
+          await syncFromSupabase('Sent real signed command ' + type + ' via Supabase.');
+        } catch (err) {
+          showToast('Command failed: ' + err.message);
+        }
+        return;
+      }
       state.devices = state.devices.map(d => {
         if (d.id !== id) return d;
         if (type === 'LOCK_DEVICE') return Object.assign({}, d, { locked: true, status: 'Locked' });
@@ -1217,7 +1866,22 @@
       addActivity('#f59e0b', 'Command executed', type + ' - ' + (dev?.label || id));
       persist('Sent ' + type + ' to ' + (dev?.label || id));
     }
-    function bulkCommand(type) {
+
+    async function bulkCommand(type) {
+      if (isLiveMode()) {
+        const ids = liveState.devices.filter(d => d.status !== 'Revoked').map(d => d.id);
+        if (!ids.length) return showToast('No enrolled devices in Supabase.');
+        try {
+          await sbFetch('/functions/v1/issue-command', {
+            method: 'POST',
+            body: JSON.stringify({ device_ids: ids, command_type: type, payload: {} })
+          });
+          await syncFromSupabase('Queued ' + type + ' to ' + ids.length + ' device(s) in Supabase.');
+        } catch (err) {
+          showToast('Command failed: ' + err.message);
+        }
+        return;
+      }
       state.devices = state.devices.map(d => {
         if (type === 'LOCK_DEVICE') return Object.assign({}, d, { locked: true, status: 'Locked' });
         if (type === 'UNLOCK_DEVICE') return Object.assign({}, d, { locked: false, status: 'Online' });
@@ -1226,15 +1890,38 @@
       addActivity('#f59e0b', 'Bulk command', type + ' on ' + state.devices.length + ' devices');
       persist('Sent ' + type + ' to all devices.');
     }
-    function createToken(e) {
+
+    async function createToken(e) {
       e.preventDefault();
       const lab = document.getElementById('et-lab').value.trim();
-      const max = document.getElementById('et-max').value;
+      const prefix = (document.getElementById('et-prefix')?.value || '').trim();
+      const max = Number(document.getElementById('et-max').value) || 25;
+      if (isLiveMode()) {
+        if (!liveState.activeSchoolId) return showToast('Select or register a school first.');
+        try {
+          const res = await sbFetch('/functions/v1/create-enrollment-token', {
+            method: 'POST',
+            body: JSON.stringify({
+              school_id: liveState.activeSchoolId,
+              lab_id: lab || null,
+              label_prefix: prefix || undefined,
+              max_uses: max,
+              expires_in_hours: 72
+            })
+          });
+          lastGeneratedToken = res;
+          await syncFromSupabase('Real enrollment token created in Supabase!');
+        } catch (err) {
+          showToast('Token creation failed: ' + err.message);
+        }
+        return;
+      }
       const code = 'PROCA-' + Math.random().toString(36).slice(2,6).toUpperCase() + '-' + Math.random().toString(36).slice(2,6).toUpperCase();
       state.tokens.unshift({ code, schoolId: state.activeSchoolId, lab, uses: '0 / ' + max, expires: 'In 72h' });
       addActivity('#22c55e', 'Token generated', code);
-      persist('Generated enrollment token ' + code);
+      persist('Generated preview token ' + code);
     }
+
     function enrollTestDevice(e) {
       e.preventDefault();
       const label = document.getElementById('ed-label').value.trim();
@@ -1245,28 +1932,100 @@
       addActivity('#22c55e', 'Device enrolled', label);
       persist('Enrolled ' + label);
     }
-    function publishPolicy() {
-      state.policy.scope = document.getElementById('pol-scope').value;
-      state.policy.mode = document.getElementById('pol-mode').value;
-      state.policy.leaseDays = Number(document.getElementById('pol-lease').value) || 7;
-      state.policy.allowedPackages = document.getElementById('pol-allow').value;
-      state.policy.blockedPackages = document.getElementById('pol-block').value;
-      state.policy.chromeBlocklist = document.getElementById('pol-cblock').value;
-      state.policy.chromeAllowlist = document.getElementById('pol-callow').value;
+
+    async function publishPolicy() {
+      const scope = document.getElementById('pol-scope').value;
+      const mode = document.getElementById('pol-mode').value;
+      const leaseDays = Number(document.getElementById('pol-lease').value) || 7;
+      const allowedText = document.getElementById('pol-allow').value;
+      const blockedText = document.getElementById('pol-block').value;
+      const cblockText = document.getElementById('pol-cblock').value;
+      const callowText = document.getElementById('pol-callow').value;
+      const adminExit = Boolean(document.getElementById('pol-exit')?.checked);
+      const lines = (t) => t.split(/\r?\n/).map(s => s.trim()).filter(Boolean);
+
+      if (isLiveMode()) {
+        if (!liveState.activeSchoolId) return showToast('Select or register a school first.');
+        try {
+          const res = await sbFetch('/functions/v1/publish-policy', {
+            method: 'POST',
+            body: JSON.stringify({
+              school_id: liveState.activeSchoolId,
+              scope,
+              mode,
+              allowed_packages: lines(allowedText),
+              blocked_packages: lines(blockedText),
+              blocked_categories: ['SOCIAL', 'GAME'],
+              chrome: {
+                browser_signin: 0,
+                sync_disabled: true,
+                incognito_mode_availability: 1,
+                password_manager_enabled: false,
+                url_blocklist: lines(cblockText),
+                url_allowlist: lines(callowText),
+                homepage_location: ''
+              },
+              restrictions: {
+                admin_exit_enabled: adminExit,
+                disallow_factory_reset: true,
+                disallow_safe_boot: true,
+                disallow_debugging_features: true,
+                disallow_usb_file_transfer: true
+              },
+              offline: {
+                lease_days: leaseDays,
+                login_mode: 'deny',
+                spool_retention_days: 7
+              },
+              push_sync_command: true
+            })
+          });
+          await syncFromSupabase('Signed & published policy v' + (res.policy?.version || '') + ' in Supabase!');
+        } catch (err) {
+          showToast('Publish failed: ' + err.message);
+        }
+        return;
+      }
+
+      state.policy.scope = scope;
+      state.policy.mode = mode;
+      state.policy.leaseDays = leaseDays;
+      state.policy.allowedPackages = allowedText;
+      state.policy.blockedPackages = blockedText;
+      state.policy.chromeBlocklist = cblockText;
+      state.policy.chromeAllowlist = callowText;
+      state.policy.adminExitEnabled = adminExit;
       const curNum = parseInt(String(state.policy.schoolVer).replace(/\D/g,''), 10) || 12;
       state.policy.schoolVer = 'v1.' + ((curNum % 10) + 1);
       state.policy.lastPublished = new Date().toLocaleTimeString();
       state.devices = state.devices.map(d => Object.assign({}, d, { policyVer: state.policy.schoolVer }));
       addActivity('#2563eb', 'Policy published', 'School Policy ' + state.policy.schoolVer);
-      persist('Signed & published policy ' + state.policy.schoolVer);
+      persist('Signed & published preview policy ' + state.policy.schoolVer);
     }
-    function sendCustomCommand(e) {
+
+    async function sendCustomCommand(e) {
       e.preventDefault();
       const target = document.getElementById('cmd-dev').value;
       const type = document.getElementById('cmd-type').value;
+      const urlVal = (document.getElementById('cmd-url')?.value || '').trim();
+      if (isLiveMode()) {
+        const ids = target === 'ALL' ? liveState.devices.filter(d => d.status !== 'Revoked').map(d => d.id) : [target];
+        if (!ids.length) return showToast('No enrolled devices in Supabase.');
+        try {
+          await sbFetch('/functions/v1/issue-command', {
+            method: 'POST',
+            body: JSON.stringify({ device_ids: ids, command_type: type, payload: urlVal ? { urls: [urlVal] } : {} })
+          });
+          await syncFromSupabase('Command ' + type + ' signed & queued in Supabase.');
+        } catch (err) {
+          showToast('Command failed: ' + err.message);
+        }
+        return;
+      }
       if (target === 'ALL') bulkCommand(type);
       else deviceCmd(target, type);
     }
+
     function addAsset(e) {
       e.preventDefault();
       const name = document.getElementById('as-name').value.trim();
@@ -1275,46 +2034,81 @@
       addActivity('#2563eb', 'Asset registered', name);
       persist('Registered ' + name);
     }
+
     function saveSysConfig() {
       state.security.loginControl = document.getElementById('cfg-login').value.trim();
       state.security.backupFrequency = document.getElementById('cfg-bak').value.trim();
       persist('System configuration saved.');
     }
-    function updatePin(e) {
+
+    async function updatePin(e) {
       e.preventDefault();
-      state.security.masterPin = document.getElementById('sec-pin').value.trim();
+      const pin = document.getElementById('sec-pin').value.trim();
+      if (isLiveMode()) {
+        if (!liveState.activeSchoolId) return showToast('Select or register a school first.');
+        try {
+          await sbFetch('/functions/v1/set-master-pin', {
+            method: 'POST',
+            body: JSON.stringify({ school_id: liveState.activeSchoolId, pin })
+          });
+          await syncFromSupabase('Master PIN saved in Supabase! Now click Publish Policy.');
+        } catch (err) {
+          showToast('Master PIN update failed: ' + err.message);
+        }
+        return;
+      }
+      state.security.masterPin = pin;
       addActivity('#7c3aed', 'Security PIN updated', 'PBKDF2-SHA256 Master PIN rotated');
       persist('Master PIN updated.');
     }
-    function rotateKey() {
+
+    async function rotateKey() {
+      if (isLiveMode()) {
+        try {
+          const res = await sbFetch('/functions/v1/rotate-signing-keys', {
+            method: 'POST',
+            body: JSON.stringify({ retire_previous_verify_only: false })
+          });
+          await syncFromSupabase('Rotated Ed25519 key in Supabase: ' + (res.key?.kid || ''));
+        } catch (err) {
+          showToast('Key rotation failed: ' + err.message);
+        }
+        return;
+      }
       const next = 'proca-ed25519-0' + Math.floor(Math.random() * 9 + 1);
       state.security.signingKid = next;
       addActivity('#7c3aed', 'Signing key rotated', next);
       persist('Rotated Ed25519 key to ' + next);
     }
+
     function toggleSupport() {
       state.security.supportMode = !state.security.supportMode;
       addActivity('#f59e0b', 'Support Mode', state.security.supportMode ? 'Started 30m session' : 'Ended session');
       persist(state.security.supportMode ? 'Audited Support Mode enabled.' : 'Support Mode ended.');
     }
+
     function markAllRead() {
       state.notifications = state.notifications.map(n => Object.assign({}, n, { read: true }));
       persist('All notifications marked read.');
     }
+
     function resetDemoData() {
       state = createInitialData();
       persist('Restored factory defaults.');
     }
+
     function exportJsonBackup() {
-      const blob = new Blob([JSON.stringify(state, null, 2)], { type: 'application/json' });
+      const blob = new Blob([JSON.stringify(activeData(), null, 2)], { type: 'application/json' });
       const a = document.createElement('a');
       a.href = URL.createObjectURL(blob);
       a.download = 'proca-backup-' + Date.now() + '.json';
       a.click();
     }
+
     function exportCsv() {
+      const ds = activeData();
       const lines = ['ID,Label,Model,Lab,Student,Status,PolicyVersion'].concat(
-        state.devices.map(d => [d.id, d.label, d.model, d.lab, d.student, d.status, d.policyVer].map(x => '"' + String(x||'').replace(/"/g,'""') + '"').join(','))
+        ds.devices.map(d => [d.id, d.label, d.model, d.lab, d.student, d.status, d.policyVer].map(x => '"' + String(x||'').replace(/"/g,'""') + '"').join(','))
       );
       const blob = new Blob([lines.join('\n')], { type: 'text/csv' });
       const a = document.createElement('a');
@@ -1322,6 +2116,7 @@
       a.download = 'proca-devices-report.csv';
       a.click();
     }
+
     async function connectSupabase(e) {
       e.preventDefault();
       const email = document.getElementById('live-em').value.trim();
@@ -1334,14 +2129,26 @@
         });
         const data = await res.json().catch(() => ({}));
         if (!res.ok) throw new Error(data.error_description || data.msg || 'Auth failed');
-        localStorage.setItem(AUTH_KEY, JSON.stringify({ mode: 'supabase', accessToken: data.access_token, email, name: email, role: 'Administrator' }));
-        persist('Connected to live Supabase as ' + email);
+        liveAuth = {
+          mode: 'supabase',
+          accessToken: data.access_token,
+          refreshToken: data.refresh_token || '',
+          userId: data.user?.id || '',
+          email,
+          name: (data.user?.user_metadata?.full_name) || email.split('@')[0],
+          role: 'Live Supabase'
+        };
+        localStorage.setItem(AUTH_KEY, JSON.stringify(liveAuth));
+        await syncFromSupabase('Connected to Live Supabase as ' + email);
       } catch (err) {
         showToast('Supabase sign-in failed: ' + err.message);
       }
     }
 
     render();
+    if (isLiveMode()) {
+      syncFromSupabase();
+    }
   </script>
 </body>
 </html>
