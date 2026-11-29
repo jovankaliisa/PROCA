@@ -1,0 +1,1240 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>PROCA Admin Dashboard</title>
+  <style>
+    :root {
+      --navy-950: #061734;
+      --navy-900: #0a2248;
+      --navy-850: #0e2d5c;
+      --blue-600: #1b6ef3;
+      --blue-700: #1558c7;
+      --bg: #eef3f9;
+      --card: #ffffff;
+      --border: #e2e8f0;
+      --text: #0f172a;
+      --muted: #64748b;
+      --green: #16a34a;
+      --amber: #f59e0b;
+      --red: #dc2626;
+      --purple: #7c3aed;
+    }
+    * { box-sizing: border-box; }
+    body {
+      margin: 0;
+      font-family: "Plus Jakarta Sans", system-ui, -apple-system, "Segoe UI", sans-serif;
+      background: var(--bg);
+      color: var(--text);
+      min-height: 100vh;
+      display: flex;
+    }
+
+    /* LEFT SIDEBAR */
+    .sidebar {
+      width: 248px;
+      background: linear-gradient(180deg, #061838 0%, #092149 100%);
+      color: #cbd5e1;
+      display: flex;
+      flex-direction: column;
+      justify-content: space-between;
+      flex-shrink: 0;
+      transition: width .2s ease;
+    }
+    .sidebar.collapsed { width: 74px; }
+    .sidebar.collapsed .hide-col { display: none; }
+    .brand-box {
+      padding: 20px 18px 16px;
+      text-align: center;
+      border-bottom: 1px solid rgba(255,255,255,0.08);
+    }
+    .brand-crest {
+      width: 48px; height: 48px; margin: 0 auto 8px;
+      border-radius: 12px; background: rgba(255,255,255,0.08);
+      display: flex; align-items: center; justify-content: center;
+    }
+    .brand-name { font-size: 20px; font-weight: 800; color: #fff; letter-spacing: .04em; }
+    .brand-tag { font-size: 11px; color: #93c5fd; margin-top: 2px; }
+
+    .nav { padding: 10px 10px; display: flex; flex-direction: column; gap: 2px; overflow-y: auto; flex: 1; }
+    .nav-btn {
+      width: 100%; border: 0; background: transparent; color: #cbd5e1;
+      padding: 9px 12px; border-radius: 8px; font-size: 13px; font-weight: 500;
+      display: flex; align-items: center; justify-content: space-between; gap: 10px;
+      cursor: pointer; text-align: left; font-family: inherit;
+      transition: background .15s, color .15s;
+    }
+    .nav-btn:hover { background: rgba(255,255,255,0.08); color: #fff; }
+    .nav-btn.active {
+      background: linear-gradient(90deg, #1a73e8 0%, #2563eb 100%);
+      color: #fff; font-weight: 600;
+      box-shadow: 0 4px 12px rgba(27, 110, 243, 0.35);
+    }
+    .nav-left { display: flex; align-items: center; gap: 10px; min-width: 0; }
+    .nav-label { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+
+    .sidebar-foot {
+      padding: 12px 14px;
+      border-top: 1px solid rgba(255,255,255,0.08);
+      text-align: center;
+    }
+    .sys-pill {
+      display: inline-flex; align-items: center; gap: 7px;
+      background: rgba(16, 185, 129, 0.14); border: 1px solid rgba(16, 185, 129, 0.35);
+      color: #6ee7b7; border-radius: 999px; padding: 5px 14px; font-size: 12px; font-weight: 600;
+    }
+    .sys-dot { width: 8px; height: 8px; border-radius: 99px; background: #22c55e; }
+    .ver { font-size: 11px; color: #94a3b8; margin-top: 6px; }
+
+    /* MAIN SHELL */
+    .main-col { flex: 1; min-width: 0; display: flex; flex-direction: column; }
+    .topbar {
+      background: #fff; border-bottom: 1px solid var(--border);
+      padding: 12px 24px;
+      display: flex; align-items: center; justify-content: space-between; gap: 16px; flex-wrap: wrap;
+    }
+    .top-left { display: flex; align-items: center; gap: 16px; }
+    .icon-btn {
+      width: 36px; height: 36px; border-radius: 8px; border: 1px solid var(--border);
+      background: #fff; color: #334155; display: inline-flex; align-items: center; justify-content: center;
+      cursor: pointer; position: relative;
+    }
+    .icon-btn:hover { background: #f8fafc; }
+    .top-title { font-size: 20px; font-weight: 700; margin: 0; color: #0b2242; }
+    .top-sub { font-size: 12px; color: var(--muted); margin: 0; }
+    .top-right { display: flex; align-items: center; gap: 12px; flex-wrap: wrap; }
+    .school-select {
+      padding: 8px 12px; border-radius: 8px; border: 1px solid var(--border);
+      background: #f8fafc; font-size: 13px; font-weight: 600; color: #0b2242;
+      font-family: inherit; cursor: pointer;
+    }
+    .badge-count {
+      position: absolute; top: -5px; right: -5px;
+      background: var(--red); color: #fff; font-size: 10px; font-weight: 700;
+      width: 18px; height: 18px; border-radius: 99px; display: flex; align-items: center; justify-content: center;
+    }
+    .user-chip {
+      display: flex; align-items: center; gap: 10px; padding: 4px 10px;
+      border-radius: 10px; border: 1px solid var(--border); background: #fff; cursor: pointer;
+    }
+    .avatar {
+      width: 32px; height: 32px; border-radius: 99px;
+      background: linear-gradient(135deg, #1d63ed, #0b2242);
+      color: #fff; font-size: 12px; font-weight: 700; display: flex; align-items: center; justify-content: center;
+    }
+
+    /* VIEWPORT CONTENT */
+    .content { padding: 22px 24px; flex: 1; display: grid; gap: 20px; align-content: start; }
+
+    /* 4 KPI CARDS */
+    .kpi-grid { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 16px; }
+    @media (max-width: 1100px) { .kpi-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
+    @media (max-width: 600px) { .kpi-grid { grid-template-columns: 1fr; } }
+
+    .kpi {
+      border-radius: 14px; padding: 18px 20px; color: #fff;
+      display: flex; align-items: center; gap: 16px;
+      box-shadow: 0 8px 20px rgba(15, 23, 42, 0.08);
+      cursor: pointer; transition: transform .15s;
+    }
+    .kpi:hover { transform: translateY(-2px); }
+    .kpi.blue { background: linear-gradient(135deg, #1e6df2 0%, #1552cc 100%); }
+    .kpi.green { background: linear-gradient(135deg, #22c55e 0%, #16a34a 100%); }
+    .kpi.purple { background: linear-gradient(135deg, #8b5cf6 0%, #6d28d9 100%); }
+    .kpi.amber { background: linear-gradient(135deg, #fbbf24 0%, #d97706 100%); }
+    .kpi-icon {
+      width: 52px; height: 52px; border-radius: 99px;
+      background: rgba(255,255,255,0.2); display: flex; align-items: center; justify-content: center; flex-shrink: 0;
+    }
+    .kpi-label { font-size: 13px; font-weight: 500; opacity: .95; }
+    .kpi-val { font-size: 30px; font-weight: 800; line-height: 1.1; margin: 2px 0; font-variant-numeric: tabular-nums; }
+    .kpi-sub { font-size: 12px; opacity: .9; }
+
+    /* CARDS & GRIDS */
+    .mid-grid { display: grid; grid-template-columns: 1.35fr 1fr 0.95fr; gap: 18px; }
+    .bot-grid { display: grid; grid-template-columns: 1.15fr 1fr 1fr; gap: 18px; }
+    .grid2 { display: grid; grid-template-columns: repeat(auto-fit, minmax(320px, 1fr)); gap: 18px; }
+    @media (max-width: 1180px) { .mid-grid, .bot-grid { grid-template-columns: 1fr; } }
+
+    .card {
+      background: var(--card); border: 1px solid var(--border);
+      border-radius: 14px; padding: 18px 20px;
+      box-shadow: 0 2px 8px rgba(15, 23, 42, 0.03);
+    }
+    .card-head {
+      display: flex; align-items: center; justify-content: space-between; gap: 12px;
+      margin-bottom: 14px;
+    }
+    .card-title { font-size: 15px; font-weight: 700; color: #0b2242; display: flex; align-items: center; gap: 8px; margin: 0; }
+    .link-btn {
+      border: 0; background: transparent; color: var(--blue-600);
+      font-size: 12px; font-weight: 600; cursor: pointer; padding: 4px 6px;
+    }
+    .link-btn:hover { text-decoration: underline; }
+
+    /* QUICK ACTION TILES */
+    .qa-grid { display: grid; grid-template-columns: repeat(3, 1fr); gap: 10px; }
+    .qa-tile {
+      border: 0; border-radius: 12px; padding: 16px 10px;
+      display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 8px;
+      font-size: 12px; font-weight: 600; cursor: pointer; text-align: center;
+      transition: transform .12s, filter .12s; font-family: inherit;
+    }
+    .qa-tile:hover { transform: translateY(-2px); filter: brightness(.97); }
+    .qa-blue { background: #e0edff; color: #1552cc; }
+    .qa-green { background: #dcfce7; color: #15803d; }
+    .qa-purple { background: #ede9fe; color: #6d28d9; }
+    .qa-amber { background: #fef3c7; color: #b45309; }
+    .qa-cyan { background: #cffafe; color: #0e7490; }
+    .qa-rose { background: #fee2e2; color: #b91c1c; }
+
+    /* ACTIVITY LIST */
+    .act-list { display: grid; gap: 12px; }
+    .act-item { display: flex; align-items: flex-start; gap: 10px; font-size: 12.5px; }
+    .act-dot { width: 8px; height: 8px; border-radius: 99px; margin-top: 5px; flex-shrink: 0; }
+    .act-title { font-weight: 600; color: #0f172a; }
+    .act-meta { color: var(--muted); font-size: 11.5px; }
+
+    /* QUICK SETTINGS LIST */
+    .qs-list { display: grid; gap: 8px; }
+    .qs-row {
+      width: 100%; border: 1px solid #f1f5f9; background: #f8fafc;
+      border-radius: 10px; padding: 10px 12px;
+      display: flex; align-items: center; justify-content: space-between;
+      font-size: 13px; font-weight: 500; color: #1e293b; cursor: pointer; font-family: inherit;
+    }
+    .qs-row:hover { background: #eff6ff; border-color: #bfdbfe; }
+
+    /* BUTTONS, FORMS & TABLES */
+    .btn {
+      padding: 8px 14px; border-radius: 8px; border: 0; font-size: 13px; font-weight: 600;
+      cursor: pointer; font-family: inherit; display: inline-flex; align-items: center; gap: 6px;
+      background: var(--blue-600); color: #fff;
+    }
+    .btn:hover { background: var(--blue-700); }
+    .btn.sec { background: #f1f5f9; color: #0f172a; border: 1px solid var(--border); }
+    .btn.sec:hover { background: #e2e8f0; }
+    .btn.green { background: var(--green); color: #fff; }
+    .btn.red { background: var(--red); color: #fff; }
+    .btn.sm { padding: 5px 10px; font-size: 12px; }
+
+    label { display: block; font-size: 12px; font-weight: 600; color: #334155; margin-bottom: 5px; }
+    input[type=text], input[type=email], input[type=password], input[type=url], input[type=number], select, textarea {
+      width: 100%; padding: 8px 11px; border: 1px solid #cbd5e1; border-radius: 8px;
+      font-size: 13px; font-family: inherit; background: #fff;
+    }
+    .form-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(190px, 1fr)); gap: 12px; }
+
+    table { width: 100%; border-collapse: collapse; font-size: 13px; }
+    th { text-align: left; font-size: 12px; color: var(--muted); border-bottom: 1px solid var(--border); padding: 9px 8px; }
+    td { padding: 10px 8px; border-bottom: 1px solid #f1f5f9; vertical-align: middle; }
+    .mono { font-family: ui-monospace, Menlo, monospace; font-size: 12px; }
+    .pill { display: inline-block; padding: 2px 9px; border-radius: 99px; font-size: 11px; font-weight: 600; }
+    .pill.ok { background: #dcfce7; color: #166534; }
+    .pill.warn { background: #fef3c7; color: #92400e; }
+    .pill.bad { background: #fee2e2; color: #991b1b; }
+    .pill.info { background: #dbeafe; color: #1e40af; }
+
+    .toast {
+      position: fixed; right: 20px; bottom: 20px; z-index: 60;
+      background: #0b2242; color: #fff; padding: 12px 16px; border-radius: 10px;
+      font-size: 13px; box-shadow: 0 12px 28px rgba(0,0,0,0.22);
+      display: none; align-items: center; gap: 12px;
+    }
+    .toast.show { display: flex; }
+
+    .footer {
+      background: #fff; border-top: 1px solid var(--border);
+      padding: 12px 24px; font-size: 12px; color: var(--muted);
+      display: flex; justify-content: space-between; align-items: center; flex-wrap: wrap; gap: 10px;
+    }
+  </style>
+</head>
+<body>
+  <!-- LEFT NAVIGATION SIDEBAR -->
+  <aside class="sidebar" id="sidebar">
+    <div>
+      <div class="brand-box">
+        <div class="brand-crest">
+          <svg width="28" height="28" viewBox="0 0 24 24" fill="none" stroke="#FBBF24" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+            <path d="M22 10v6M2 10l10-5 10 5-10 5z"/>
+            <path d="M6 12v5c3 3 9 3 12 0v-5"/>
+          </svg>
+        </div>
+        <div class="hide-col">
+          <div class="brand-name">PROCA</div>
+          <div class="brand-tag">Secure. Manage. Educate.</div>
+        </div>
+      </div>
+
+      <nav class="nav" id="sidebar-nav"></nav>
+    </div>
+
+    <div class="sidebar-foot hide-col">
+      <div class="sys-pill"><span class="sys-dot"></span>System Online</div>
+      <div class="ver">v1.0.0</div>
+    </div>
+  </aside>
+
+  <!-- MAIN WORKSPACE -->
+  <div class="main-col">
+    <header class="topbar">
+      <div class="top-left">
+        <button type="button" class="icon-btn" onclick="toggleSidebar()" title="Toggle Menu">
+          <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M3 12h18M3 6h18M3 18h18"/></svg>
+        </button>
+        <div>
+          <h1 class="top-title">PROCA Admin Dashboard</h1>
+          <p class="top-sub">Manage your school&apos;s Android devices and policies</p>
+        </div>
+      </div>
+
+      <div class="top-right">
+        <select id="school-switcher" class="school-select" onchange="switchSchool(this.value)"></select>
+
+        <button type="button" class="icon-btn" onclick="openSection('notifications')" title="Notifications">
+          <svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M18 8A6 6 0 0 0 6 8c0 7-3 9-3 9h18s-3-2-3-9"/><path d="M13.73 21a2 2 0 0 1-3.46 0"/></svg>
+          <span class="badge-count" id="notif-badge">3</span>
+        </button>
+
+        <div class="user-chip" onclick="openSection('system_config')" title="Account &amp; Supabase Settings">
+          <div class="avatar" id="user-avatar">NH</div>
+          <div style="line-height:1.2">
+            <div style="font-size:12.5px;font-weight:700" id="user-name">Nassaazi Harriet</div>
+            <div style="font-size:11px;color:#64748b" id="user-role">Administrator</div>
+          </div>
+        </div>
+      </div>
+    </header>
+
+    <main class="content" id="view-root"></main>
+
+    <footer class="footer">
+      <span>PROCA – Professional Remote Control &amp; Access &nbsp;|&nbsp; Empowering Safe and Smart Digital Learning</span>
+      <span>Secure &middot; Reliable &middot; Compliant</span>
+    </footer>
+  </div>
+
+  <div id="toast" class="toast">
+    <span id="toast-msg"></span>
+    <button type="button" class="btn sm sec" onclick="hideToast()">OK</button>
+  </div>
+
+  <script>
+    const SB_URL = "https://lidditmzydhtdkjjdhxz.supabase.co";
+    const SB_ANON = "sb_publishable_Zt4_xJLW0bu6NDFCPqOeNQ_O7pp87KI";
+    const STORE_KEY = 'proca_admin_suite_v2';
+    const SHARED_KEY = 'proca_html_shared_state_v1';
+    const AUTH_KEY = 'proca_admin_auth_v1';
+
+    const MENU_ITEMS = [
+      { id: 'dashboard', label: 'Dashboard', icon: 'grid' },
+      { id: 'schools', label: 'Schools & Settings', icon: 'building', arrow: true },
+      { id: 'labs_classes', label: 'Labs & Classes', icon: 'monitor' },
+      { id: 'devices', label: 'Android Devices', icon: 'phone' },
+      { id: 'enrollment', label: 'Enrollment', icon: 'userplus' },
+      { id: 'policies', label: 'Policies', icon: 'shield' },
+      { id: 'commands', label: 'Commands', icon: 'send' },
+      { id: 'sessions', label: 'Sessions', icon: 'clock' },
+      { id: 'users', label: 'Users & Access', icon: 'users' },
+      { id: 'storage', label: 'Storage & Assets', icon: 'db' },
+      { id: 'audit', label: 'Audit Logs', icon: 'file' },
+      { id: 'reports', label: 'Reports & Analytics', icon: 'chart' },
+      { id: 'system_config', label: 'System Configuration', icon: 'gear', arrow: true },
+      { id: 'security', label: 'Security Settings', icon: 'lock' },
+      { id: 'notifications', label: 'Notifications', icon: 'bell' },
+      { id: 'help', label: 'Help & Support', icon: 'help' }
+    ];
+
+    function getIcon(name) {
+      const m = {
+        grid: '<rect x="3" y="3" width="7" height="7"/><rect x="14" y="3" width="7" height="7"/><rect x="14" y="14" width="7" height="7"/><rect x="3" y="14" width="7" height="7"/>',
+        building: '<path d="M3 21h18"/><path d="M5 21V7l8-4v18"/><path d="M19 21V11l-6-4"/>',
+        monitor: '<rect x="2" y="3" width="20" height="14" rx="2"/><path d="M8 21h8M12 17v4"/>',
+        phone: '<rect x="5" y="2" width="14" height="20" rx="2"/><path d="M12 18h.01"/>',
+        userplus: '<path d="M16 21v-2a4 4 0 0 0-4-4H5a4 4 0 0 0-4 4v2"/><circle cx="8.5" cy="7" r="4"/><line x1="20" y1="8" x2="20" y2="14"/><line x1="23" y1="11" x2="17" y2="11"/>',
+        shield: '<path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10z"/>',
+        send: '<line x1="22" y1="2" x2="11" y2="13"/><polygon points="22 2 15 22 11 13 2 9 22 2"/>',
+        clock: '<circle cx="12" cy="12" r="10"/><polyline points="12 6 12 12 16 14"/>',
+        users: '<path d="M17 21v-2a4 4 0 0 0-4-4H5a4 4 0 0 0-4 4v2"/><circle cx="9" cy="7" r="4"/><path d="M23 21v-2a4 4 0 0 0-3-3.87"/><path d="M16 3.13a4 4 0 0 1 0 7.75"/>',
+        db: '<ellipse cx="12" cy="5" rx="9" ry="3"/><path d="M21 12c0 1.66-4 3-9 3s-9-1.34-9-3"/><path d="M3 5v14c0 1.66 4 3 9 3s9-1.34 9-3V5"/>',
+        file: '<path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"/><polyline points="14 2 14 8 20 8"/>',
+        chart: '<line x1="18" y1="20" x2="18" y2="10"/><line x1="12" y1="20" x2="12" y2="4"/><line x1="6" y1="20" x2="6" y2="14"/>',
+        gear: '<circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 0 1 0 2.83 2 2 0 0 1-2.83 0l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 0 1-4 0v-.09A1.65 1.65 0 0 0 9 19.4a1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 0 1-2.83-2.83l.06-.06a1.65 1.65 0 0 0 .33-1.82 1.65 1.65 0 0 0-1.51-1H3a2 2 0 0 1 0-4h.09A1.65 1.65 0 0 0 4.6 9a1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 0 1 2.83-2.83l.06.06a1.65 1.65 0 0 0 1.82.33H9a1.65 1.65 0 0 0 1-1.51V3a2 2 0 0 1 4 0v.09a1.65 1.65 0 0 0 1 1.51 1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 0 1 2.83 2.83l-.06.06a1.65 1.65 0 0 0-.33 1.82V9c.26.6.86 1 1.51 1H21a2 2 0 0 1 0 4h-.09a1.65 1.65 0 0 0-1.51 1z"/>',
+        lock: '<rect x="3" y="11" width="18" height="11" rx="2"/><path d="M7 11V7a5 5 0 0 1 10 0v4"/>',
+        bell: '<path d="M18 8A6 6 0 0 0 6 8c0 7-3 9-3 9h18s-3-2-3-9"/><path d="M13.73 21a2 2 0 0 1-3.46 0"/>',
+        help: '<circle cx="12" cy="12" r="10"/><path d="M9.09 9a3 3 0 0 1 5.83 1c0 2-3 3-3 3"/><line x1="12" y1="17" x2="12.01" y2="17"/>'
+      };
+      return '<svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">' + (m[name] || '') + '</svg>';
+    }
+
+    function createInitialData() {
+      return {
+        activeSchoolId: 'sch-greenwood',
+        schools: [
+          { id: 'sch-greenwood', name: 'Greenwood High School', slug: 'greenwood-high', entraTid: '4b92a110-7c21-4091-b110-445566778899', primaryColor: '#0F4C5C', secondaryColor: '#1E293B', accentColor: '#38BDF8', welcomeTitle: 'Welcome to Greenwood High', tagline: 'Managed by Proca', status: 'Active' },
+          { id: 'sch-archbishop', name: 'Archbishop SS', slug: 'archbishop-ss', entraTid: '8f3e21c0-4a7b-4f10-9a2e-110293847566', primaryColor: '#0B2242', secondaryColor: '#1E3A8A', accentColor: '#FBBF24', welcomeTitle: 'Welcome to Archbishop SS', tagline: 'Managed by Proca', status: 'Active' },
+          { id: 'sch-st-mary', name: 'St. Mary College', slug: 'st-mary-college', entraTid: '2c11d490-81aa-4550-9910-123123123123', primaryColor: '#14532D', secondaryColor: '#0F172A', accentColor: '#4ADE80', welcomeTitle: 'Welcome to St. Mary College', tagline: 'Managed by Proca', status: 'Active' }
+        ],
+        labs: [
+          { id: 'lab-1', schoolId: 'sch-greenwood', name: 'Computer Lab 1', location: 'Science Wing' },
+          { id: 'lab-2', schoolId: 'sch-greenwood', name: 'Biology Lab 2', location: 'Block B' },
+          { id: 'lab-3', schoolId: 'sch-archbishop', name: 'ICT Lab Main', location: 'Admin Block' },
+          { id: 'lab-4', schoolId: 'sch-st-mary', name: 'Library Kiosk', location: 'Library Floor 1' }
+        ],
+        classes: [
+          { id: 'cls-1', schoolId: 'sch-greenwood', name: 'Biology Form 3', teacherEmail: 'mary.nakato@greenwood.edu', studentCount: 34 },
+          { id: 'cls-2', schoolId: 'sch-greenwood', name: 'ICT Senior 4', teacherEmail: 'peter.opio@greenwood.edu', studentCount: 41 },
+          { id: 'cls-3', schoolId: 'sch-archbishop', name: 'Mathematics S2', teacherEmail: 'grace.namono@archbishopss.edu', studentCount: 38 }
+        ],
+        devices: [
+          { id: 'GV-DEV-001', schoolId: 'sch-greenwood', label: 'Galaxy Tab A7 - Lab 1', model: 'Samsung Galaxy Tab A7', os: 'Android 14', lab: 'Computer Lab 1', student: 'Grace Namukasa', app: 'Google Chrome', status: 'Online', locked: false, policyVer: 'v1.2', lastSeen: 'Just now' },
+          { id: 'GV-DEV-002', schoolId: 'sch-greenwood', label: 'Galaxy Tab A8 - Lab 2', model: 'Samsung Galaxy Tab A8', os: 'Android 14', lab: 'Biology Lab 2', student: 'Samuel Okello', app: 'Khan Academy', status: 'Online', locked: false, policyVer: 'v1.2', lastSeen: '1m ago' },
+          { id: 'GV-DEV-003', schoolId: 'sch-greenwood', label: 'Lenovo M10 - Lab 2', model: 'Lenovo Tab M10', os: 'Android 13', lab: 'Biology Lab 2', student: 'Brenda Kigozi', app: 'Microsoft Word', status: 'Locked', locked: true, policyVer: 'v1.2', lastSeen: '2m ago' },
+          { id: 'GV-DEV-004', schoolId: 'sch-greenwood', label: 'Pixel 7a - Spare 04', model: 'Google Pixel 7a', os: 'Android 15', lab: 'Computer Lab 1', student: '', app: 'Sign-In Screen', status: 'Offline', locked: false, policyVer: 'v1.1', lastSeen: '3h ago' },
+          { id: 'AB-DEV-101', schoolId: 'sch-archbishop', label: 'Archbishop Lab 01', model: 'Samsung Galaxy A15', os: 'Android 14', lab: 'ICT Lab Main', student: 'Daniel Kato', app: 'Proca Launcher', status: 'Online', locked: false, policyVer: 'v1.4', lastSeen: 'Just now' },
+          { id: 'SM-DEV-201', schoolId: 'sch-st-mary', label: 'Library Tablet 01', model: 'Lenovo Tab M10', os: 'Android 13', lab: 'Library Kiosk', student: '', app: 'Sign-In Screen', status: 'Online', locked: false, policyVer: 'v1.0', lastSeen: '4m ago' }
+        ],
+        users: [
+          { id: 'u-1', schoolId: 'sch-greenwood', name: 'Nassaazi Harriet', email: 'nassaaziharriet61@gmail.com', role: 'super_admin', classOrLab: 'All Schools', status: 'Active' },
+          { id: 'u-2', schoolId: 'sch-greenwood', name: 'Teacher Mary Nakato', email: 'mary.nakato@greenwood.edu', role: 'teacher', classOrLab: 'Biology Form 3', status: 'Active' },
+          { id: 'u-3', schoolId: 'sch-greenwood', name: 'Peter Opio', email: 'peter.opio@greenwood.edu', role: 'school_admin', classOrLab: 'ICT Senior 4', status: 'Active' },
+          { id: 'u-4', schoolId: 'sch-greenwood', name: 'Grace Namukasa', email: 'grace.namukasa@greenwood.edu', role: 'student', classOrLab: 'Biology Form 3', status: 'Active' },
+          { id: 'u-5', schoolId: 'sch-greenwood', name: 'Samuel Okello', email: 'samuel.okello@greenwood.edu', role: 'student', classOrLab: 'Biology Form 3', status: 'Active' },
+          { id: 'u-6', schoolId: 'sch-archbishop', name: 'Daniel Kato', email: 'daniel.kato@archbishopss.edu', role: 'student', classOrLab: 'Mathematics S2', status: 'Active' }
+        ],
+        policy: {
+          schoolVer: 'v1.2',
+          labVer: 'v1.1',
+          classVer: 'v1.0',
+          lastPublished: 'Today, 10:24 AM',
+          scope: 'school',
+          mode: 'allowlist',
+          allowedPackages: 'com.android.chrome\ncom.microsoft.skydrive\ncom.microsoft.office.word\ncom.microsoft.office.excel\norg.khanacademy.android\nus.zoom.videomeetings',
+          blockedPackages: 'com.zhiliaoapp.musically\ncom.instagram.android\ncom.facebook.katana\ncom.whatsapp\ncom.snapchat.android',
+          blockedCategories: ['SOCIAL', 'GAME'],
+          chromeBlocklist: 'facebook.com\ntiktok.com\ninstagram.com\nsnapchat.com',
+          chromeAllowlist: 'khanacademy.org\noffice.com\nwikipedia.org',
+          chromeHomepage: 'https://portal.greenwood.edu',
+          leaseDays: 7,
+          disallowFactoryReset: true,
+          disallowSafeBoot: true,
+          disallowUsbDebug: true
+        },
+        tokens: [
+          { code: 'PROCA-7G2K-99PL', schoolId: 'sch-greenwood', lab: 'Computer Lab 1', uses: '4 / 25', expires: 'In 64h' },
+          { code: 'PROCA-4M8Q-12ZX', schoolId: 'sch-archbishop', lab: 'ICT Lab Main', uses: '12 / 30', expires: 'In 18h' }
+        ],
+        commands: [
+          { seq: 48, device: 'Galaxy Tab A7 - Lab 1', type: 'SYNC_POLICY', status: 'Succeeded', actor: 'school_admin', time: '5 min ago' },
+          { seq: 47, device: 'Lenovo M10 - Lab 2', type: 'LOCK_DEVICE', status: 'Succeeded', actor: 'teacher', time: '8 min ago' }
+        ],
+        assets: [
+          { name: 'school-crest-shield.png', kind: 'Logo', schoolId: 'sch-greenwood', path: 'school-assets/sch-greenwood/logo.png', size: '142 KB' },
+          { name: 'kiosk-gradient-wallpaper.jpg', kind: 'Wallpaper', schoolId: 'sch-greenwood', path: 'school-assets/sch-greenwood/wallpaper.jpg', size: '618 KB' }
+        ],
+        security: {
+          masterPin: '123456',
+          signingKid: 'proca-ed25519-04',
+          supportMode: false,
+          loginControl: 'Microsoft 365 Entra ID + Offline PIN Fallback',
+          backupFrequency: 'Daily 02:00 UTC'
+        },
+        activities: [
+          { color: '#22c55e', title: 'Device enrolled', detail: 'Galaxy Tab A7 - Lab 1', time: '2 min ago' },
+          { color: '#2563eb', title: 'Policy published', detail: 'School Policy v1.2', time: '5 min ago' },
+          { color: '#f59e0b', title: 'Command executed', detail: 'Lock device - Lab 2', time: '8 min ago' },
+          { color: '#7c3aed', title: 'New user added', detail: 'Teacher Mary Nakato', time: '12 min ago' }
+        ],
+        notifications: [
+          { id: 'n1', level: 'High', title: '1 device offline > 2h', detail: 'Pixel 7a - Spare 04 last synced 3h ago', read: false },
+          { id: 'n2', level: 'Medium', title: 'Enrollment token expiring soon', detail: 'PROCA-4M8Q-12ZX expires in 18 hours', read: false },
+          { id: 'n3', level: 'Info', title: 'Ed25519 Policy v1.2 active', detail: 'Signed with proca-ed25519-04', read: false }
+        ]
+      };
+    }
+
+    let state = (() => {
+      try {
+        const raw = localStorage.getItem(STORE_KEY);
+        if (!raw) {
+          const init = createInitialData();
+          localStorage.setItem(STORE_KEY, JSON.stringify(init));
+          return init;
+        }
+        return JSON.parse(raw);
+      } catch {
+        return createInitialData();
+      }
+    })();
+
+    let currentSection = 'dashboard';
+    let chartRange = '7d';
+    let userFilter = 'all';
+
+    function persist(msg) {
+      localStorage.setItem(STORE_KEY, JSON.stringify(state));
+      // Mirror school/policy changes to launcher HTML shared state too
+      try {
+        const curSchool = getActiveSchool();
+        const shared = JSON.parse(localStorage.getItem(SHARED_KEY) || '{}');
+        shared.school = Object.assign({}, shared.school || {}, curSchool);
+        shared.policy = Object.assign({}, shared.policy || {}, {
+          version: parseInt(String(state.policy.schoolVer).replace(/\D/g, ''), 10) || 1,
+          mode: state.policy.mode,
+          allowed: state.policy.allowedPackages.split(/\r?\n/).filter(Boolean),
+          blocked: state.policy.blockedPackages.split(/\r?\n/).filter(Boolean),
+          chromeBlocklist: state.policy.chromeBlocklist,
+          masterPin: state.security.masterPin
+        });
+        localStorage.setItem(SHARED_KEY, JSON.stringify(shared));
+      } catch {}
+      if (msg) showToast(msg);
+      render();
+    }
+
+    function addActivity(color, title, detail) {
+      state.activities.unshift({ color, title, detail, time: 'Just now' });
+      state.activities = state.activities.slice(0, 20);
+    }
+
+    function getActiveSchool() {
+      return state.schools.find(s => s.id === state.activeSchoolId) || state.schools[0];
+    }
+
+    function showToast(msg) {
+      document.getElementById('toast-msg').textContent = msg;
+      document.getElementById('toast').classList.add('show');
+      setTimeout(hideToast, 3200);
+    }
+    function hideToast() { document.getElementById('toast').classList.remove('show'); }
+    function toggleSidebar() { document.getElementById('sidebar').classList.toggle('collapsed'); }
+    function openSection(id) { currentSection = id; render(); }
+    function switchSchool(id) { state.activeSchoolId = id; persist('Switched active school.'); }
+
+    function esc(s) {
+      return String(s ?? '').replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;').replace(/"/g,'&quot;');
+    }
+
+    function renderSidebarAndHeader() {
+      const navHtml = MENU_ITEMS.map(item =>
+        '<button type="button" class="nav-btn ' + (currentSection === item.id ? 'active' : '') + '" onclick="openSection(\'' + item.id + '\')">' +
+        '<span class="nav-left">' + getIcon(item.icon) + '<span class="nav-label hide-col">' + item.label + '</span></span>' +
+        (item.arrow ? '<span class="hide-col" style="opacity:.65">&#8250;</span>' : '') +
+        '</button>'
+      ).join('');
+      document.getElementById('sidebar-nav').innerHTML = navHtml;
+
+      document.getElementById('school-switcher').innerHTML = state.schools.map(s =>
+        '<option value="' + esc(s.id) + '"' + (s.id === state.activeSchoolId ? ' selected' : '') + '>' + esc(s.name) + '</option>'
+      ).join('');
+
+      const unread = state.notifications.filter(n => !n.read).length;
+      const badge = document.getElementById('notif-badge');
+      badge.textContent = unread;
+      badge.style.display = unread > 0 ? 'flex' : 'none';
+
+      try {
+        const auth = JSON.parse(localStorage.getItem(AUTH_KEY) || '{}');
+        if (auth.name) {
+          document.getElementById('user-name').textContent = auth.name;
+          document.getElementById('user-role').textContent = auth.role || 'Administrator';
+          const parts = auth.name.trim().split(/\s+/);
+          document.getElementById('user-avatar').textContent = ((parts[0]?.[0] || 'N') + (parts[1]?.[0] || 'H')).toUpperCase();
+        }
+      } catch {}
+    }
+
+    function renderDashboard() {
+      const school = getActiveSchool();
+      const totalDev = state.devices.length;
+      const onlineDev = state.devices.filter(d => d.status === 'Online').length;
+      const offlineDev = totalDev - onlineDev;
+      const pct = totalDev ? Math.round((onlineDev / totalDev) * 100) : 0;
+      const activeSess = state.devices.filter(d => d.student).length;
+      const dashOffset = 251.2 - (251.2 * (pct / 100));
+
+      return '' +
+      '<div class="kpi-grid">' +
+        '<div class="kpi blue" onclick="openSection(\'schools\')">' +
+          '<div class="kpi-icon">' + getIcon('building') + '</div>' +
+          '<div><div class="kpi-label">Schools</div><div class="kpi-val">' + state.schools.length + '</div><div class="kpi-sub">Active Schools</div></div>' +
+        '</div>' +
+        '<div class="kpi green" onclick="openSection(\'devices\')">' +
+          '<div class="kpi-icon">' + getIcon('monitor') + '</div>' +
+          '<div><div class="kpi-label">Android Devices</div><div class="kpi-val">' + totalDev + '</div><div class="kpi-sub">Online: ' + onlineDev + ' (' + pct + '%)</div></div>' +
+        '</div>' +
+        '<div class="kpi purple" onclick="openSection(\'sessions\')">' +
+          '<div class="kpi-icon">' + getIcon('users') + '</div>' +
+          '<div><div class="kpi-label">Active Sessions</div><div class="kpi-val">' + activeSess + '</div><div class="kpi-sub">' + esc(school.name) + '</div></div>' +
+        '</div>' +
+        '<div class="kpi amber" onclick="openSection(\'policies\')">' +
+          '<div class="kpi-icon">' + getIcon('shield') + '</div>' +
+          '<div><div class="kpi-label">Policy Status</div><div class="kpi-val" style="font-size:24px">Active</div><div class="kpi-sub">All Systems OK</div></div>' +
+        '</div>' +
+      '</div>' +
+
+      '<div class="mid-grid">' +
+        '<div class="card">' +
+          '<div class="card-head">' +
+            '<h2 class="card-title">' + getIcon('chart') + ' Device Overview</h2>' +
+            '<select style="width:auto;padding:5px 10px;font-size:12px" onchange="chartRange=this.value;render()">' +
+              '<option value="7d"' + (chartRange==='7d'?' selected':'') + '>Last 7 Days</option>' +
+              '<option value="30d"' + (chartRange==='30d'?' selected':'') + '>Last 30 Days</option>' +
+            '</select>' +
+          '</div>' +
+          '<div style="display:flex;gap:16px;font-size:12px;margin-bottom:8px;justify-content:center">' +
+            '<span><strong style="color:#16a34a">&bull;</strong> Online</span>' +
+            '<span><strong style="color:#94a3b8">&bull;</strong> Offline</span>' +
+          '</div>' +
+          '<svg viewBox="0 0 460 175" style="width:100%;height:auto">' +
+            '<line x1="34" y1="20" x2="445" y2="20" stroke="#e2e8f0" stroke-dasharray="3"/>' +
+            '<line x1="34" y1="60" x2="445" y2="60" stroke="#e2e8f0" stroke-dasharray="3"/>' +
+            '<line x1="34" y1="100" x2="445" y2="100" stroke="#e2e8f0" stroke-dasharray="3"/>' +
+            '<line x1="34" y1="140" x2="445" y2="140" stroke="#cbd5e1"/>' +
+            '<path d="M45 68 Q110 48 175 50 T305 58 T435 32 L435 140 L45 140 Z" fill="rgba(34,197,94,0.14)"/>' +
+            '<path d="M45 68 Q110 48 175 50 T305 58 T435 32" fill="none" stroke="#16a34a" stroke-width="2.5"/>' +
+            '<path d="M45 118 Q110 112 175 108 T305 122 T435 108" fill="none" stroke="#94a3b8" stroke-width="2"/>' +
+            '<g font-size="10" fill="#64748b" text-anchor="middle">' +
+              '<text x="45" y="160">Mon</text><text x="110" y="160">Tue</text><text x="175" y="160">Wed</text><text x="240" y="160">Thu</text><text x="305" y="160">Fri</text><text x="370" y="160">Sat</text><text x="435" y="160">Sun</text>' +
+            '</g>' +
+          '</svg>' +
+        '</div>' +
+
+        '<div class="card">' +
+          '<div class="card-head"><h2 class="card-title">System Quick Actions</h2></div>' +
+          '<div class="qa-grid">' +
+            '<button type="button" class="qa-tile qa-blue" onclick="openSection(\'enrollment\')">' + getIcon('userplus') + '<span>Enroll New Device</span></button>' +
+            '<button type="button" class="qa-tile qa-green" onclick="openSection(\'policies\')">' + getIcon('shield') + '<span>Publish Policy</span></button>' +
+            '<button type="button" class="qa-tile qa-purple" onclick="openSection(\'commands\')">' + getIcon('send') + '<span>Send Command</span></button>' +
+            '<button type="button" class="qa-tile qa-amber" onclick="openSection(\'reports\')">' + getIcon('chart') + '<span>View Reports</span></button>' +
+            '<button type="button" class="qa-tile qa-cyan" onclick="openSection(\'schools\')">' + getIcon('gear') + '<span>Configure School</span></button>' +
+            '<button type="button" class="qa-tile qa-rose" onclick="openSection(\'users\')">' + getIcon('users') + '<span>Add Users</span></button>' +
+          '</div>' +
+        '</div>' +
+
+        '<div class="card">' +
+          '<div class="card-head"><h2 class="card-title">Recent Activity</h2><button type="button" class="link-btn" onclick="openSection(\'audit\')">View All &rarr;</button></div>' +
+          '<div class="act-list">' +
+            state.activities.slice(0, 4).map(a =>
+              '<div class="act-item"><span class="act-dot" style="background:' + a.color + '"></span>' +
+              '<div><div class="act-title">' + esc(a.title) + '</div><div class="act-meta">' + esc(a.detail) + ' &middot; ' + esc(a.time) + '</div></div></div>'
+            ).join('') +
+          '</div>' +
+        '</div>' +
+      '</div>' +
+
+      '<div class="bot-grid">' +
+        '<div class="card">' +
+          '<div class="card-head"><h2 class="card-title">Policy Status</h2><button type="button" class="btn sm sec" onclick="openSection(\'policies\')">Manage Policies</button></div>' +
+          '<div style="display:grid;grid-template-columns:1fr 1.2fr;gap:14px;align-items:center">' +
+            '<div style="text-align:center">' +
+              '<div style="width:48px;height:48px;margin:0 auto 8px;border-radius:99px;background:#22c55e;color:#fff;display:flex;align-items:center;justify-content:center;font-size:22px">&#10003;</div>' +
+              '<div style="font-weight:700;font-size:14px">All Policies Active</div>' +
+              '<div style="font-size:11.5px;color:#64748b;margin:4px 0 10px">School, Lab and Class policies are up to date.</div>' +
+              '<button type="button" class="btn sm sec" onclick="openSection(\'policies\')">View Details</button>' +
+            '</div>' +
+            '<div style="font-size:12.5px;display:grid;gap:7px">' +
+              '<div>&#9989; School Policy <strong class="mono">' + esc(state.policy.schoolVer) + '</strong></div>' +
+              '<div>&#9989; Lab Policy <strong class="mono">' + esc(state.policy.labVer) + '</strong></div>' +
+              '<div>&#9989; Class Policy <strong class="mono">' + esc(state.policy.classVer) + '</strong></div>' +
+              '<div style="color:#64748b;font-size:11.5px">Last Published: ' + esc(state.policy.lastPublished) + '</div>' +
+            '</div>' +
+          '</div>' +
+        '</div>' +
+
+        '<div class="card">' +
+          '<div class="card-head"><h2 class="card-title">Device Distribution</h2></div>' +
+          '<div style="display:flex;align-items:center;justify-content:center;gap:22px">' +
+            '<svg width="112" height="112" viewBox="0 0 100 100">' +
+              '<circle cx="50" cy="50" r="40" fill="none" stroke="#cbd5e1" stroke-width="14"/>' +
+              '<circle cx="50" cy="50" r="40" fill="none" stroke="#16a34a" stroke-width="14" stroke-dasharray="251.2" stroke-dashoffset="' + dashOffset + '" transform="rotate(-90 50 50)"/>' +
+              '<text x="50" y="48" text-anchor="middle" font-size="16" font-weight="800" fill="#0b2242">' + totalDev + '</text>' +
+              '<text x="50" y="61" text-anchor="middle" font-size="9" fill="#64748b">Total</text>' +
+            '</svg>' +
+            '<div style="font-size:13px;display:grid;gap:8px">' +
+              '<div><strong style="color:#16a34a">&bull;</strong> Online: <strong>' + onlineDev + ' (' + pct + '%)</strong></div>' +
+              '<div><strong style="color:#94a3b8">&bull;</strong> Offline/Locked: <strong>' + offlineDev + ' (' + (100 - pct) + '%)</strong></div>' +
+            '</div>' +
+          '</div>' +
+        '</div>' +
+
+        '<div class="card">' +
+          '<div class="card-head"><h2 class="card-title">Quick Settings</h2><button type="button" class="link-btn" onclick="openSection(\'system_config\')">Configure More &rarr;</button></div>' +
+          '<div class="qs-list">' +
+            '<button type="button" class="qs-row" onclick="openSection(\'schools\')"><span>School Branding &amp; Logo</span><span>&#8250;</span></button>' +
+            '<button type="button" class="qs-row" onclick="openSection(\'security\')"><span>Security PIN Settings</span><span>&#8250;</span></button>' +
+            '<button type="button" class="qs-row" onclick="openSection(\'system_config\')"><span>Login &amp; Access Control</span><span>&#8250;</span></button>' +
+            '<button type="button" class="qs-row" onclick="openSection(\'notifications\')"><span>Notification Preferences</span><span>&#8250;</span></button>' +
+            '<button type="button" class="qs-row" onclick="openSection(\'system_config\')"><span>Backup &amp; Restore</span><span>&#8250;</span></button>' +
+          '</div>' +
+        '</div>' +
+      '</div>';
+    }
+
+    function renderSchools() {
+      const s = getActiveSchool();
+      return '' +
+      '<div class="grid2">' +
+        '<div class="card">' +
+          '<div class="card-head"><h2 class="card-title">Add New School</h2></div>' +
+          '<form onsubmit="addSchool(event)" style="display:grid;gap:12px">' +
+            '<div><label>School Name</label><input id="ns-name" type="text" placeholder="e.g. Kampala High School" required /></div>' +
+            '<div><label>Microsoft Entra Tenant ID (tid)</label><input id="ns-tid" type="text" class="mono" placeholder="xxxxxxxx-xxxx-xxxx-xxxx-xxxxxxxxxxxx" /></div>' +
+            '<div><label>Primary Brand Color</label><input id="ns-col" type="color" value="#0F4C5C" style="height:38px;width:80px" /></div>' +
+            '<button type="submit" class="btn">Register School</button>' +
+          '</form>' +
+        '</div>' +
+
+        '<div class="card">' +
+          '<div class="card-head"><h2 class="card-title">Configure Active School: ' + esc(s.name) + '</h2></div>' +
+          '<form onsubmit="saveSchoolConfig(event)" style="display:grid;gap:12px">' +
+            '<div class="form-grid">' +
+              '<div><label>School Name</label><input id="sc-name" type="text" value="' + esc(s.name) + '" required /></div>' +
+              '<div><label>Welcome Title</label><input id="sc-title" type="text" value="' + esc(s.welcomeTitle) + '" /></div>' +
+            '</div>' +
+            '<div class="form-grid">' +
+              '<div><label>Tagline</label><input id="sc-tag" type="text" value="' + esc(s.tagline) + '" /></div>' +
+              '<div><label>Entra Tenant ID</label><input id="sc-tid" type="text" class="mono" value="' + esc(s.entraTid) + '" /></div>' +
+            '</div>' +
+            '<div class="form-grid">' +
+              '<div><label>Primary Color</label><input id="sc-p" type="color" value="' + esc(s.primaryColor) + '" style="height:38px;width:80px" /></div>' +
+              '<div><label>Secondary Color</label><input id="sc-sec" type="color" value="' + esc(s.secondaryColor) + '" style="height:38px;width:80px" /></div>' +
+              '<div><label>Accent Color</label><input id="sc-acc" type="color" value="' + esc(s.accentColor) + '" style="height:38px;width:80px" /></div>' +
+            '</div>' +
+            '<button type="submit" class="btn">Save School Configuration</button>' +
+          '</form>' +
+        '</div>' +
+      '</div>' +
+
+      '<div class="card">' +
+        '<div class="card-head"><h2 class="card-title">All Registered Schools (' + state.schools.length + ')</h2></div>' +
+        '<table><thead><tr><th>School</th><th>Slug</th><th>Entra Tenant ID</th><th>Status</th><th>Action</th></tr></thead><tbody>' +
+        state.schools.map(item =>
+          '<tr><td><strong>' + esc(item.name) + '</strong></td><td class="mono">' + esc(item.slug) + '</td><td class="mono">' + esc(item.entraTid) + '</td>' +
+          '<td><span class="pill ok">' + esc(item.status) + '</span></td>' +
+          '<td><button type="button" class="btn sm sec" onclick="switchSchool(\'' + esc(item.id) + '\')">Select School</button></td></tr>'
+        ).join('') +
+        '</tbody></table>' +
+      '</div>';
+    }
+
+    function renderUsers() {
+      const rows = state.users.filter(u => userFilter === 'all' || u.role === userFilter);
+      return '' +
+      '<div class="card">' +
+        '<div class="card-head"><h2 class="card-title">Add Student, Teacher, or School Admin</h2></div>' +
+        '<form onsubmit="addUser(event)" class="form-grid" style="align-items:end">' +
+          '<div><label>Full Name</label><input id="nu-name" type="text" placeholder="e.g. Sarah Namubiru" required /></div>' +
+          '<div><label>School Email</label><input id="nu-email" type="email" placeholder="sarah@greenwood.edu" required /></div>' +
+          '<div><label>Role</label><select id="nu-role"><option value="student">Student</option><option value="teacher">Teacher</option><option value="school_admin">School Admin</option><option value="super_admin">Super Admin</option></select></div>' +
+          '<div><label>Class / Lab</label><input id="nu-class" type="text" value="Biology Form 3" /></div>' +
+          '<div><button type="submit" class="btn" style="width:100%">Add User</button></div>' +
+        '</form>' +
+      '</div>' +
+
+      '<div class="card">' +
+        '<div class="card-head">' +
+          '<h2 class="card-title">Directory (' + rows.length + ')</h2>' +
+          '<div style="display:flex;gap:6px;flex-wrap:wrap">' +
+            ['all','student','teacher','school_admin','super_admin'].map(r =>
+              '<button type="button" class="btn sm ' + (userFilter===r?'':'sec') + '" onclick="userFilter=\'' + r + '\';render()">' + r.replace('_',' ') + '</button>'
+            ).join('') +
+          '</div>' +
+        '</div>' +
+        '<table><thead><tr><th>Name</th><th>Email</th><th>Role</th><th>Class / Lab</th><th>Status</th><th>Action</th></tr></thead><tbody>' +
+        rows.map(u =>
+          '<tr><td><strong>' + esc(u.name) + '</strong></td><td class="mono">' + esc(u.email) + '</td>' +
+          '<td><span class="pill info">' + esc(u.role) + '</span></td><td>' + esc(u.classOrLab) + '</td>' +
+          '<td><span class="pill ' + (u.status==='Active'?'ok':'bad') + '">' + esc(u.status) + '</span></td>' +
+          '<td><button type="button" class="btn sm sec" onclick="toggleUserStatus(\'' + esc(u.id) + '\')">' + (u.status==='Active'?'Disable':'Enable') + '</button></td></tr>'
+        ).join('') +
+        '</tbody></table>' +
+      '</div>';
+    }
+
+    function renderLabsClasses() {
+      const labs = state.labs.filter(l => l.schoolId === state.activeSchoolId);
+      const classes = state.classes.filter(c => c.schoolId === state.activeSchoolId);
+      return '' +
+      '<div class="grid2">' +
+        '<div class="card">' +
+          '<div class="card-head"><h2 class="card-title">Labs (' + labs.length + ')</h2></div>' +
+          '<form onsubmit="addLab(event)" class="form-grid" style="margin-bottom:14px">' +
+            '<input id="nl-name" type="text" placeholder="Lab Name (e.g. Chemistry Lab)" required />' +
+            '<input id="nl-loc" type="text" placeholder="Location (Block C)" />' +
+            '<button type="submit" class="btn">Add Lab</button>' +
+          '</form>' +
+          '<table><thead><tr><th>Lab Name</th><th>Location</th></tr></thead><tbody>' +
+          labs.map(l => '<tr><td><strong>' + esc(l.name) + '</strong></td><td>' + esc(l.location) + '</td></tr>').join('') +
+          '</tbody></table>' +
+        '</div>' +
+
+        '<div class="card">' +
+          '<div class="card-head"><h2 class="card-title">Classes &amp; Teachers (' + classes.length + ')</h2></div>' +
+          '<form onsubmit="addClass(event)" class="form-grid" style="margin-bottom:14px">' +
+            '<input id="nc-name" type="text" placeholder="Class Name (Physics S3)" required />' +
+            '<input id="nc-teach" type="email" placeholder="Teacher Email" required />' +
+            '<button type="submit" class="btn">Add Class</button>' +
+          '</form>' +
+          '<table><thead><tr><th>Class</th><th>Assigned Teacher</th><th>Students</th></tr></thead><tbody>' +
+          classes.map(c => '<tr><td><strong>' + esc(c.name) + '</strong></td><td class="mono">' + esc(c.teacherEmail) + '</td><td>' + c.studentCount + '</td></tr>').join('') +
+          '</tbody></table>' +
+        '</div>' +
+      '</div>';
+    }
+
+    function renderDevices() {
+      return '' +
+      '<div class="card">' +
+        '<div class="card-head">' +
+          '<h2 class="card-title">Managed Android Fleet (' + state.devices.length + ')</h2>' +
+          '<div style="display:flex;gap:8px">' +
+            '<button type="button" class="btn sm green" onclick="bulkCommand(\'SYNC_APPS\')">Sync All</button>' +
+            '<button type="button" class="btn sm red" onclick="bulkCommand(\'LOCK_DEVICE\')">Lock All</button>' +
+            '<button type="button" class="btn sm sec" onclick="bulkCommand(\'UNLOCK_DEVICE\')">Unlock All</button>' +
+          '</div>' +
+        '</div>' +
+        '<table><thead><tr><th>ID / Label</th><th>Model &amp; OS</th><th>Lab</th><th>Student</th><th>Status</th><th>Actions</th></tr></thead><tbody>' +
+        state.devices.map(d =>
+          '<tr><td><strong>' + esc(d.label) + '</strong><br/><span class="mono" style="color:#64748b">' + esc(d.id) + ' &middot; ' + esc(d.policyVer) + '</span></td>' +
+          '<td>' + esc(d.model) + '<br/><span style="font-size:11.5px;color:#64748b">' + esc(d.os) + '</span></td>' +
+          '<td>' + esc(d.lab) + '</td>' +
+          '<td>' + (d.student ? esc(d.student) : '<span style="color:#94a3b8">Signed out</span>') + '</td>' +
+          '<td><span class="pill ' + (d.status==='Online'?'ok':(d.status==='Locked'?'bad':'warn')) + '">' + esc(d.status) + '</span></td>' +
+          '<td style="display:flex;gap:6px;flex-wrap:wrap">' +
+            '<button type="button" class="btn sm sec" onclick="deviceCmd(\'' + esc(d.id) + '\', \'' + (d.locked?'UNLOCK_DEVICE':'LOCK_DEVICE') + '\')">' + (d.locked?'Unlock':'Lock') + '</button>' +
+            '<button type="button" class="btn sm sec" onclick="deviceCmd(\'' + esc(d.id) + '\', \'FORCE_LOGOUT\')">Logout</button>' +
+          '</td></tr>'
+        ).join('') +
+        '</tbody></table>' +
+      '</div>';
+    }
+
+    function renderEnrollment() {
+      return '' +
+      '<div class="grid2">' +
+        '<div class="card">' +
+          '<div class="card-head"><h2 class="card-title">Create Enrollment Token &amp; QR Payload</h2></div>' +
+          '<form onsubmit="createToken(event)" style="display:grid;gap:12px">' +
+            '<div><label>Target Lab</label><input id="et-lab" type="text" value="Computer Lab 1" required /></div>' +
+            '<div><label>Max Uses</label><input id="et-max" type="number" value="25" min="1" max="500" /></div>' +
+            '<button type="submit" class="btn">Generate 72h Token</button>' +
+          '</form>' +
+          '<div style="margin-top:14px;background:#f8fafc;border:1px solid var(--border);border-radius:8px;padding:10px" class="mono">' +
+            'ADB Command: adb shell dpm set-device-owner com.proca.mdm/.admin.ProcaDeviceAdminReceiver' +
+          '</div>' +
+        '</div>' +
+
+        '<div class="card">' +
+          '<div class="card-head"><h2 class="card-title">Quick-Enroll Test Device</h2></div>' +
+          '<form onsubmit="enrollTestDevice(event)" style="display:grid;gap:12px">' +
+            '<div><label>Device Label</label><input id="ed-label" type="text" placeholder="Samsung A15 - Lab 3" required /></div>' +
+            '<div><label>Model</label><input id="ed-model" type="text" value="Samsung Galaxy A15" required /></div>' +
+            '<div><label>Assign Lab</label><input id="ed-lab" type="text" value="Computer Lab 1" /></div>' +
+            '<button type="submit" class="btn green">Enroll Device</button>' +
+          '</form>' +
+        '</div>' +
+      '</div>' +
+
+      '<div class="card">' +
+        '<div class="card-head"><h2 class="card-title">Active Enrollment Tokens</h2></div>' +
+        '<table><thead><tr><th>Token</th><th>Lab</th><th>Usage</th><th>Expires</th></tr></thead><tbody>' +
+        state.tokens.map(t => '<tr><td class="mono"><strong>' + esc(t.code) + '</strong></td><td>' + esc(t.lab) + '</td><td>' + esc(t.uses) + '</td><td>' + esc(t.expires) + '</td></tr>').join('') +
+        '</tbody></table>' +
+      '</div>';
+    }
+
+    function renderPolicies() {
+      const p = state.policy;
+      return '' +
+      '<div class="card">' +
+        '<div class="card-head">' +
+          '<h2 class="card-title">Android App Policy &amp; Managed Chrome (' + esc(p.schoolVer) + ')</h2>' +
+          '<button type="button" class="btn green" onclick="publishPolicy()">Sign &amp; Publish Policy</button>' +
+        '</div>' +
+        '<div class="form-grid" style="margin-bottom:14px">' +
+          '<div><label>Policy Scope</label><select id="pol-scope"><option value="school"' + (p.scope==='school'?' selected':'') + '>School-Wide</option><option value="lab"' + (p.scope==='lab'?' selected':'') + '>Lab Policy</option><option value="class"' + (p.scope==='class'?' selected':'') + '>Class Policy</option></select></div>' +
+          '<div><label>Mode</label><select id="pol-mode"><option value="allowlist"' + (p.mode==='allowlist'?' selected':'') + '>Allowlist (Approved Apps Only)</option><option value="blocklist"' + (p.mode==='blocklist'?' selected':'') + '>Blocklist</option></select></div>' +
+          '<div><label>Offline Lease (days)</label><input id="pol-lease" type="number" value="' + p.leaseDays + '" /></div>' +
+        '</div>' +
+        '<div class="grid2">' +
+          '<div><label>Allowed App Packages (one per line)</label><textarea id="pol-allow" rows="5" class="mono">' + esc(p.allowedPackages) + '</textarea></div>' +
+          '<div><label>Blocked Social / Game Packages (one per line)</label><textarea id="pol-block" rows="5" class="mono">' + esc(p.blockedPackages) + '</textarea></div>' +
+        '</div>' +
+        '<div class="grid2" style="margin-top:14px">' +
+          '<div><label>Managed Chrome URL Blocklist (Sign-in &amp; Incognito Disabled)</label><textarea id="pol-cblock" rows="4" class="mono">' + esc(p.chromeBlocklist) + '</textarea></div>' +
+          '<div><label>Managed Chrome URL Allowlist</label><textarea id="pol-callow" rows="4" class="mono">' + esc(p.chromeAllowlist) + '</textarea></div>' +
+        '</div>' +
+      '</div>';
+    }
+
+    function renderCommands() {
+      return '' +
+      '<div class="card">' +
+        '<div class="card-head"><h2 class="card-title">Issue Signed Device Command</h2></div>' +
+        '<form onsubmit="sendCustomCommand(event)" class="form-grid" style="align-items:end">' +
+          '<div><label>Target Device</label><select id="cmd-dev"><option value="ALL">All Active Devices</option>' +
+            state.devices.map(d => '<option value="' + esc(d.id) + '">' + esc(d.label) + '</option>').join('') +
+          '</select></div>' +
+          '<div><label>Command</label><select id="cmd-type"><option>SYNC_APPS</option><option>SYNC_POLICY</option><option>LOCK_DEVICE</option><option>UNLOCK_DEVICE</option><option>FORCE_LOGOUT</option><option>RESTART</option><option>OPEN_URLS</option></select></div>' +
+          '<div><label>Optional Lesson URL (for OPEN_URLS)</label><input id="cmd-url" type="url" placeholder="https://classroom.greenwood.edu" /></div>' +
+          '<div><button type="submit" class="btn">Sign &amp; Send Command</button></div>' +
+        '</form>' +
+      '</div>' +
+      '<div class="card">' +
+        '<div class="card-head"><h2 class="card-title">Recent Signed Commands</h2></div>' +
+        '<table><thead><tr><th>Seq</th><th>Device</th><th>Command</th><th>Actor</th><th>Status</th><th>Time</th></tr></thead><tbody>' +
+        state.commands.map(c => '<tr><td class="mono">#' + c.seq + '</td><td>' + esc(c.device) + '</td><td class="mono"><strong>' + esc(c.type) + '</strong></td><td>' + esc(c.actor) + '</td><td><span class="pill ok">' + esc(c.status) + '</span></td><td>' + esc(c.time) + '</td></tr>').join('') +
+        '</tbody></table>' +
+      '</div>';
+    }
+
+    function renderSessions() {
+      const active = state.devices.filter(d => d.student);
+      return '' +
+      '<div class="card">' +
+        '<div class="card-head"><h2 class="card-title">Live Student Sessions (' + active.length + ')</h2></div>' +
+        '<table><thead><tr><th>Student</th><th>Device</th><th>Foreground App</th><th>State</th><th>Controls</th></tr></thead><tbody>' +
+        (active.length ? active.map(d =>
+          '<tr><td><strong>' + esc(d.student) + '</strong></td><td>' + esc(d.label) + '</td><td class="mono">' + esc(d.app) + '</td>' +
+          '<td><span class="pill ' + (d.locked?'bad':'ok') + '">' + (d.locked?'Locked':'Active') + '</span></td>' +
+          '<td style="display:flex;gap:6px"><button type="button" class="btn sm sec" onclick="deviceCmd(\'' + esc(d.id) + '\', \'' + (d.locked?'UNLOCK_DEVICE':'LOCK_DEVICE') + '\')">' + (d.locked?'Unlock':'Lock') + '</button>' +
+          '<button type="button" class="btn sm red" onclick="deviceCmd(\'' + esc(d.id) + '\', \'FORCE_LOGOUT\')">Force Logout</button></td></tr>'
+        ).join('') : '<tr><td colspan="5" style="text-align:center;color:#64748b">No active student sessions.</td></tr>') +
+        '</tbody></table>' +
+      '</div>';
+    }
+
+    function renderStorage() {
+      return '' +
+      '<div class="card">' +
+        '<div class="card-head"><h2 class="card-title">School Assets &amp; Storage (<span class="mono">school-assets</span>)</h2></div>' +
+        '<form onsubmit="addAsset(event)" class="form-grid" style="margin-bottom:16px;align-items:end">' +
+          '<div><label>Asset File Name</label><input id="as-name" type="text" placeholder="archbishop-wallpaper.jpg" required /></div>' +
+          '<div><label>Type</label><select id="as-kind"><option>Logo</option><option>Wallpaper</option><option>Managed APK</option></select></div>' +
+          '<div><button type="submit" class="btn">Register Asset Path</button></div>' +
+        '</form>' +
+        '<table><thead><tr><th>File</th><th>Kind</th><th>Storage Path</th><th>Size</th></tr></thead><tbody>' +
+        state.assets.map(a => '<tr><td><strong>' + esc(a.name) + '</strong></td><td>' + esc(a.kind) + '</td><td class="mono">' + esc(a.path) + '</td><td>' + esc(a.size) + '</td></tr>').join('') +
+        '</tbody></table>' +
+      '</div>';
+    }
+
+    function renderAudit() {
+      return '' +
+      '<div class="card">' +
+        '<div class="card-head"><h2 class="card-title">Immutable Audit Logs</h2><button type="button" class="btn sm sec" onclick="exportCsv()">Export CSV</button></div>' +
+        '<table><thead><tr><th>Event</th><th>Details</th><th>Time</th></tr></thead><tbody>' +
+        state.activities.map(a => '<tr><td><strong>' + esc(a.title) + '</strong></td><td>' + esc(a.detail) + '</td><td>' + esc(a.time) + '</td></tr>').join('') +
+        '</tbody></table>' +
+      '</div>';
+    }
+
+    function renderReports() {
+      const online = state.devices.filter(d => d.status === 'Online').length;
+      return '' +
+      '<div class="grid2">' +
+        '<div class="card"><h2 class="card-title" style="margin-bottom:8px">Fleet Compliance Summary</h2><p style="font-size:13px;color:#475569">Online devices: <strong>' + online + ' / ' + state.devices.length + '</strong> &middot; Active School Policy: <strong>' + esc(state.policy.schoolVer) + '</strong></p><button type="button" class="btn" onclick="exportJsonBackup()">Download Full JSON Snapshot</button></div>' +
+        '<div class="card"><h2 class="card-title" style="margin-bottom:8px">Export Device &amp; Session Report</h2><p style="font-size:13px;color:#475569">Generates a spreadsheet-ready CSV of enrolled devices, labs, and active users.</p><button type="button" class="btn sec" onclick="exportCsv()">Download Devices CSV</button></div>' +
+      '</div>';
+    }
+
+    function renderSystemConfig() {
+      return '' +
+      '<div class="grid2">' +
+        '<div class="card">' +
+          '<div class="card-head"><h2 class="card-title">Supabase &amp; Auth Configuration</h2></div>' +
+          '<p style="font-size:13px;color:#475569">Project URL: <span class="mono">' + SB_URL + '</span></p>' +
+          '<div style="display:grid;gap:10px;margin-top:12px">' +
+            '<div><label>Login &amp; Access Control</label><input id="cfg-login" type="text" value="' + esc(state.security.loginControl) + '" /></div>' +
+            '<div><label>Backup Schedule</label><input id="cfg-bak" type="text" value="' + esc(state.security.backupFrequency) + '" /></div>' +
+            '<div style="display:flex;gap:8px;flex-wrap:wrap">' +
+              '<button type="button" class="btn" onclick="saveSysConfig()">Save Configuration</button>' +
+              '<button type="button" class="btn sec" onclick="exportJsonBackup()">Backup JSON</button>' +
+              '<button type="button" class="btn red" onclick="resetDemoData()">Reset Defaults</button>' +
+            '</div>' +
+          '</div>' +
+        '</div>' +
+
+        '<div class="card">' +
+          '<div class="card-head"><h2 class="card-title">Live Supabase Account Session</h2></div>' +
+          '<p style="font-size:13px;color:#475569">Sign in to connect this single HTML dashboard directly to your live Supabase database.</p>' +
+          '<form onsubmit="connectSupabase(event)" style="display:grid;gap:10px">' +
+            '<div><label>Email</label><input id="live-em" type="email" value="nassaaziharriet61@gmail.com" required /></div>' +
+            '<div><label>Password</label><input id="live-pw" type="password" required /></div>' +
+            '<button type="submit" class="btn green">Connect Live Supabase</button>' +
+          '</form>' +
+        '</div>' +
+      '</div>';
+    }
+
+    function renderSecurity() {
+      return '' +
+      '<div class="grid2">' +
+        '<div class="card">' +
+          '<div class="card-head"><h2 class="card-title">Offline Master Admin PIN</h2></div>' +
+          '<p style="font-size:13px;color:#475569">Current Master PIN: <strong class="mono">' + esc(state.security.masterPin) + '</strong></p>' +
+          '<form onsubmit="updatePin(event)" style="display:flex;gap:10px;margin-top:12px">' +
+            '<input id="sec-pin" type="text" pattern="\\d{6,12}" placeholder="Enter 6-12 digit PIN" required />' +
+            '<button type="submit" class="btn">Update PIN</button>' +
+          '</form>' +
+        '</div>' +
+
+        '<div class="card">' +
+          '<div class="card-head"><h2 class="card-title">Ed25519 Signing Keys &amp; Support Mode</h2></div>' +
+          '<p style="font-size:13px;color:#475569">Active Key ID: <strong class="mono">' + esc(state.security.signingKid) + '</strong></p>' +
+          '<div style="display:flex;gap:10px;margin-top:12px;flex-wrap:wrap">' +
+            '<button type="button" class="btn" onclick="rotateKey()">Rotate Ed25519 Key</button>' +
+            '<button type="button" class="btn sec" onclick="toggleSupport()">' + (state.security.supportMode ? 'End Support Mode' : 'Start Audited Support Mode') + '</button>' +
+          '</div>' +
+        '</div>' +
+      '</div>';
+    }
+
+    function renderNotifications() {
+      return '' +
+      '<div class="card">' +
+        '<div class="card-head"><h2 class="card-title">Notifications &amp; Alerts</h2><button type="button" class="btn sm sec" onclick="markAllRead()">Mark All Read</button></div>' +
+        '<table><thead><tr><th>Severity</th><th>Alert</th><th>Details</th><th>State</th></tr></thead><tbody>' +
+        state.notifications.map(n =>
+          '<tr><td><span class="pill ' + (n.level==='High'?'bad':(n.level==='Medium'?'warn':'info')) + '">' + esc(n.level) + '</span></td>' +
+          '<td><strong>' + esc(n.title) + '</strong></td><td>' + esc(n.detail) + '</td><td>' + (n.read?'Read':'Unread') + '</td></tr>'
+        ).join('') +
+        '</tbody></table>' +
+      '</div>';
+    }
+
+    function renderHelp() {
+      return '' +
+      '<div class="card">' +
+        '<h2 class="card-title" style="margin-bottom:10px">PROCA Deployment &amp; Support Guide</h2>' +
+        '<p style="font-size:13px;color:#475569;line-height:1.7">' +
+          '1. Run <span class="mono">supabase_sql_editor_bundle.sql</span> inside Supabase SQL Editor.<br/>' +
+          '2. Set <span class="mono">PROCA_KEY_ENCRYPTION_SECRET</span> in Supabase Edge Functions Secrets and deploy the 9 functions.<br/>' +
+          '3. Open <span class="mono">proca-admin-login.html</span> to authenticate with Microsoft 365 or Supabase Email.<br/>' +
+          '4. Generate an enrollment token under <strong>Enrollment</strong> and provision Android devices via QR or ADB.' +
+        '</p>' +
+      '</div>';
+    }
+
+    function render() {
+      renderSidebarAndHeader();
+      const map = {
+        dashboard: renderDashboard,
+        schools: renderSchools,
+        labs_classes: renderLabsClasses,
+        devices: renderDevices,
+        enrollment: renderEnrollment,
+        policies: renderPolicies,
+        commands: renderCommands,
+        sessions: renderSessions,
+        users: renderUsers,
+        storage: renderStorage,
+        audit: renderAudit,
+        reports: renderReports,
+        system_config: renderSystemConfig,
+        security: renderSecurity,
+        notifications: renderNotifications,
+        help: renderHelp
+      };
+      document.getElementById('view-root').innerHTML = (map[currentSection] || renderDashboard)();
+    }
+
+    // ACTIONS
+    function addSchool(e) {
+      e.preventDefault();
+      const name = document.getElementById('ns-name').value.trim();
+      const tid = document.getElementById('ns-tid').value.trim() || '00000000-0000-0000-0000-000000000000';
+      const col = document.getElementById('ns-col').value;
+      const id = 'sch-' + Date.now();
+      state.schools.unshift({ id, name, slug: name.toLowerCase().replace(/[^a-z0-9]+/g,'-'), entraTid: tid, primaryColor: col, secondaryColor: '#1E293B', accentColor: '#38BDF8', welcomeTitle: 'Welcome to ' + name, tagline: 'Managed by Proca', status: 'Active' });
+      state.activeSchoolId = id;
+      addActivity('#2563eb', 'School registered', name);
+      persist('Registered ' + name);
+    }
+    function saveSchoolConfig(e) {
+      e.preventDefault();
+      const s = getActiveSchool();
+      s.name = document.getElementById('sc-name').value.trim();
+      s.welcomeTitle = document.getElementById('sc-title').value.trim();
+      s.tagline = document.getElementById('sc-tag').value.trim();
+      s.entraTid = document.getElementById('sc-tid').value.trim();
+      s.primaryColor = document.getElementById('sc-p').value;
+      s.secondaryColor = document.getElementById('sc-sec').value;
+      s.accentColor = document.getElementById('sc-acc').value;
+      addActivity('#2563eb', 'School configured', s.name);
+      persist('Saved school configuration.');
+    }
+    function addUser(e) {
+      e.preventDefault();
+      const name = document.getElementById('nu-name').value.trim();
+      const email = document.getElementById('nu-email').value.trim();
+      const role = document.getElementById('nu-role').value;
+      const classOrLab = document.getElementById('nu-class').value.trim();
+      state.users.unshift({ id: 'u-' + Date.now(), schoolId: state.activeSchoolId, name, email, role, classOrLab, status: 'Active' });
+      addActivity('#7c3aed', 'New user added', role + ' ' + name);
+      persist('Added ' + name + ' (' + role + ')');
+    }
+    function toggleUserStatus(id) {
+      state.users = state.users.map(u => u.id === id ? Object.assign({}, u, { status: u.status === 'Active' ? 'Disabled' : 'Active' }) : u);
+      persist('Updated user access status.');
+    }
+    function addLab(e) {
+      e.preventDefault();
+      const name = document.getElementById('nl-name').value.trim();
+      const location = document.getElementById('nl-loc').value.trim() || 'Main Campus';
+      state.labs.unshift({ id: 'lab-' + Date.now(), schoolId: state.activeSchoolId, name, location });
+      addActivity('#2563eb', 'Lab created', name);
+      persist('Added lab ' + name);
+    }
+    function addClass(e) {
+      e.preventDefault();
+      const name = document.getElementById('nc-name').value.trim();
+      const teacherEmail = document.getElementById('nc-teach').value.trim();
+      state.classes.unshift({ id: 'cls-' + Date.now(), schoolId: state.activeSchoolId, name, teacherEmail, studentCount: 0 });
+      addActivity('#7c3aed', 'Class created', name);
+      persist('Created class ' + name);
+    }
+    function deviceCmd(id, type) {
+      state.devices = state.devices.map(d => {
+        if (d.id !== id) return d;
+        if (type === 'LOCK_DEVICE') return Object.assign({}, d, { locked: true, status: 'Locked' });
+        if (type === 'UNLOCK_DEVICE') return Object.assign({}, d, { locked: false, status: 'Online' });
+        if (type === 'FORCE_LOGOUT') return Object.assign({}, d, { locked: false, student: '', app: 'Sign-In Screen', status: 'Online' });
+        return d;
+      });
+      const dev = state.devices.find(d => d.id === id);
+      state.commands.unshift({ seq: (state.commands[0]?.seq || 48) + 1, device: dev?.label || id, type, status: 'Succeeded', actor: 'admin', time: 'Just now' });
+      addActivity('#f59e0b', 'Command executed', type + ' - ' + (dev?.label || id));
+      persist('Sent ' + type + ' to ' + (dev?.label || id));
+    }
+    function bulkCommand(type) {
+      state.devices = state.devices.map(d => {
+        if (type === 'LOCK_DEVICE') return Object.assign({}, d, { locked: true, status: 'Locked' });
+        if (type === 'UNLOCK_DEVICE') return Object.assign({}, d, { locked: false, status: 'Online' });
+        return Object.assign({}, d, { policyVer: state.policy.schoolVer });
+      });
+      addActivity('#f59e0b', 'Bulk command', type + ' on ' + state.devices.length + ' devices');
+      persist('Sent ' + type + ' to all devices.');
+    }
+    function createToken(e) {
+      e.preventDefault();
+      const lab = document.getElementById('et-lab').value.trim();
+      const max = document.getElementById('et-max').value;
+      const code = 'PROCA-' + Math.random().toString(36).slice(2,6).toUpperCase() + '-' + Math.random().toString(36).slice(2,6).toUpperCase();
+      state.tokens.unshift({ code, schoolId: state.activeSchoolId, lab, uses: '0 / ' + max, expires: 'In 72h' });
+      addActivity('#22c55e', 'Token generated', code);
+      persist('Generated enrollment token ' + code);
+    }
+    function enrollTestDevice(e) {
+      e.preventDefault();
+      const label = document.getElementById('ed-label').value.trim();
+      const model = document.getElementById('ed-model').value.trim();
+      const lab = document.getElementById('ed-lab').value.trim();
+      const id = 'DEV-' + Math.floor(100 + Math.random() * 900);
+      state.devices.unshift({ id, schoolId: state.activeSchoolId, label, model, os: 'Android 14', lab, student: '', app: 'Sign-In Screen', status: 'Online', locked: false, policyVer: state.policy.schoolVer, lastSeen: 'Just now' });
+      addActivity('#22c55e', 'Device enrolled', label);
+      persist('Enrolled ' + label);
+    }
+    function publishPolicy() {
+      state.policy.scope = document.getElementById('pol-scope').value;
+      state.policy.mode = document.getElementById('pol-mode').value;
+      state.policy.leaseDays = Number(document.getElementById('pol-lease').value) || 7;
+      state.policy.allowedPackages = document.getElementById('pol-allow').value;
+      state.policy.blockedPackages = document.getElementById('pol-block').value;
+      state.policy.chromeBlocklist = document.getElementById('pol-cblock').value;
+      state.policy.chromeAllowlist = document.getElementById('pol-callow').value;
+      const curNum = parseInt(String(state.policy.schoolVer).replace(/\D/g,''), 10) || 12;
+      state.policy.schoolVer = 'v1.' + ((curNum % 10) + 1);
+      state.policy.lastPublished = new Date().toLocaleTimeString();
+      state.devices = state.devices.map(d => Object.assign({}, d, { policyVer: state.policy.schoolVer }));
+      addActivity('#2563eb', 'Policy published', 'School Policy ' + state.policy.schoolVer);
+      persist('Signed & published policy ' + state.policy.schoolVer);
+    }
+    function sendCustomCommand(e) {
+      e.preventDefault();
+      const target = document.getElementById('cmd-dev').value;
+      const type = document.getElementById('cmd-type').value;
+      if (target === 'ALL') bulkCommand(type);
+      else deviceCmd(target, type);
+    }
+    function addAsset(e) {
+      e.preventDefault();
+      const name = document.getElementById('as-name').value.trim();
+      const kind = document.getElementById('as-kind').value;
+      state.assets.unshift({ name, kind, schoolId: state.activeSchoolId, path: 'school-assets/' + state.activeSchoolId + '/' + name, size: '240 KB' });
+      addActivity('#2563eb', 'Asset registered', name);
+      persist('Registered ' + name);
+    }
+    function saveSysConfig() {
+      state.security.loginControl = document.getElementById('cfg-login').value.trim();
+      state.security.backupFrequency = document.getElementById('cfg-bak').value.trim();
+      persist('System configuration saved.');
+    }
+    function updatePin(e) {
+      e.preventDefault();
+      state.security.masterPin = document.getElementById('sec-pin').value.trim();
+      addActivity('#7c3aed', 'Security PIN updated', 'PBKDF2-SHA256 Master PIN rotated');
+      persist('Master PIN updated.');
+    }
+    function rotateKey() {
+      const next = 'proca-ed25519-0' + Math.floor(Math.random() * 9 + 1);
+      state.security.signingKid = next;
+      addActivity('#7c3aed', 'Signing key rotated', next);
+      persist('Rotated Ed25519 key to ' + next);
+    }
+    function toggleSupport() {
+      state.security.supportMode = !state.security.supportMode;
+      addActivity('#f59e0b', 'Support Mode', state.security.supportMode ? 'Started 30m session' : 'Ended session');
+      persist(state.security.supportMode ? 'Audited Support Mode enabled.' : 'Support Mode ended.');
+    }
+    function markAllRead() {
+      state.notifications = state.notifications.map(n => Object.assign({}, n, { read: true }));
+      persist('All notifications marked read.');
+    }
+    function resetDemoData() {
+      state = createInitialData();
+      persist('Restored factory defaults.');
+    }
+    function exportJsonBackup() {
+      const blob = new Blob([JSON.stringify(state, null, 2)], { type: 'application/json' });
+      const a = document.createElement('a');
+      a.href = URL.createObjectURL(blob);
+      a.download = 'proca-backup-' + Date.now() + '.json';
+      a.click();
+    }
+    function exportCsv() {
+      const lines = ['ID,Label,Model,Lab,Student,Status,PolicyVersion'].concat(
+        state.devices.map(d => [d.id, d.label, d.model, d.lab, d.student, d.status, d.policyVer].map(x => '"' + String(x||'').replace(/"/g,'""') + '"').join(','))
+      );
+      const blob = new Blob([lines.join('\n')], { type: 'text/csv' });
+      const a = document.createElement('a');
+      a.href = URL.createObjectURL(blob);
+      a.download = 'proca-devices-report.csv';
+      a.click();
+    }
+    async function connectSupabase(e) {
+      e.preventDefault();
+      const email = document.getElementById('live-em').value.trim();
+      const password = document.getElementById('live-pw').value;
+      try {
+        const res = await fetch(SB_URL + '/auth/v1/token?grant_type=password', {
+          method: 'POST',
+          headers: { 'apikey': SB_ANON, 'Content-Type': 'application/json' },
+          body: JSON.stringify({ email, password })
+        });
+        const data = await res.json().catch(() => ({}));
+        if (!res.ok) throw new Error(data.error_description || data.msg || 'Auth failed');
+        localStorage.setItem(AUTH_KEY, JSON.stringify({ mode: 'supabase', accessToken: data.access_token, email, name: email, role: 'Administrator' }));
+        persist('Connected to live Supabase as ' + email);
+      } catch (err) {
+        showToast('Supabase sign-in failed: ' + err.message);
+      }
+    }
+
+    render();
+  </script>
+</body>
+</html>
