@@ -13,10 +13,26 @@ jobs:
       - name: Checkout repository
         uses: actions/checkout@v4
 
-      - name: Unpack proca-android-mdm.zip (if uploaded as zip)
+      - name: Unpack proca-android-mdm zip (if uploaded as zip)
         run: |
-          if [ -f proca-android-mdm.zip ]; then
-            unzip -o proca-android-mdm.zip
+          for z in proca-android-mdm*.zip; do
+            if [ -f "$z" ]; then
+              unzip -o "$z"
+            fi
+          done
+          if [ ! -f settings.gradle.kts ] && [ -d android ]; then
+            cp -r android/. .
+          fi
+          if [ ! -f settings.gradle.kts ]; then
+            echo "ERROR: Android project files or proca-android-mdm.zip not found in repo root!"
+            ls -la
+            exit 1
+          fi
+          if [ -f gradle/libs.versions.toml ]; then
+            sed -i 's/id = "com.google.dagger", name = "hilt"/id = "com.google.dagger.hilt.android"/' gradle/libs.versions.toml
+          fi
+          if [ ! -f gradle.properties ]; then
+            printf "org.gradle.jvmargs=-Xmx2048m -Dfile.encoding=UTF-8\nandroid.useAndroidX=true\n" > gradle.properties
           fi
 
       - name: Set up JDK 17
