@@ -839,7 +839,7 @@
             sbFetch('/rest/v1/labs?school_id=eq.' + sid + '&select=*&order=created_at.desc'),
             sbFetch('/rest/v1/classes?school_id=eq.' + sid + '&select=*&order=created_at.desc'),
             sbFetch('/rest/v1/android_devices?school_id=eq.' + sid + '&select=*,labs(name)&order=created_at.desc'),
-            sbFetch('/rest/v1/enrollment_tokens?school_id=eq.' + sid + '&select=id,lab_id,label_prefix,max_uses,used_count,expires_at,revoked_at,created_at&order=created_at.desc'),
+            sbFetch('/rest/v1/enrollment_tokens?school_id=eq.' + sid + '&select=*&order=created_at.desc').catch(() => sbFetch('/rest/v1/enrollment_tokens?school_id=eq.' + sid + '&select=*')),
             sbFetch('/rest/v1/app_policies?school_id=eq.' + sid + '&select=id,scope,version,mode,signed_payload,signing_kid,is_active,published_at&order=version.desc&limit=10'),
             sbFetch('/rest/v1/device_commands?school_id=eq.' + sid + '&select=id,seq,device_id,command_type,status,issued_at&order=seq.desc&limit=30'),
             sbFetch('/rest/v1/sessions?school_id=eq.' + sid + '&ended_at=is.null&select=id,device_id,user_id,foreground_package,started_at,last_seen_at'),
@@ -901,14 +901,20 @@
             };
           });
 
-          liveState.tokens = val(tokRes).map(t => ({
-            id: t.id,
-            code: (t.label_prefix ? t.label_prefix + ' · ' : '') + 'ID ' + String(t.id).slice(0, 8) + ' (hashed)',
-            schoolId: sid,
-            lab: liveState.labs.find(l => l.id === t.lab_id)?.name || 'Any Lab',
-            uses: (t.used_count ?? 0) + ' / ' + t.max_uses,
-            expires: t.revoked_at ? 'Revoked' : new Date(t.expires_at).toLocaleString()
-          }));
+          liveState.tokens = val(tokRes).map(t => {
+            const pfx = t.label_prefix || t.prefix || t.label || '';
+            const used = t.used_count ?? t.uses_count ?? t.uses ?? t.use_count ?? t.redeemed_count ?? 0;
+            const maxU = t.max_uses ?? t.max_use ?? t.usage_limit ?? '—';
+            const exp = t.revoked_at ? 'Revoked' : (t.expires_at ? new Date(t.expires_at).toLocaleString() : 'Active');
+            return {
+              id: t.id,
+              code: (pfx ? pfx + ' · ' : '') + 'ID ' + String(t.id || '').slice(0, 8) + ' (hashed)',
+              schoolId: sid,
+              lab: liveState.labs.find(l => l.id === t.lab_id)?.name || 'Any Lab',
+              uses: used + ' / ' + maxU,
+              expires: exp
+            };
+          });
 
           const activePol = val(polRes).find(p => p.is_active) || val(polRes)[0];
           if (activePol && activePol.signed_payload) {
@@ -1417,13 +1423,16 @@
             '<div><label>Max Uses</label><input id="et-max" type="number" value="25" min="1" max="500" /></div>' +
             '<button type="submit" class="btn">' + (isLiveMode() ? 'Generate Real Supabase Token (72h)' : 'Generate Preview Token') + '</button>' +
           '</form>' +
-          (lastGeneratedToken ? '<div style="margin-top:14px;background:#f0fdf4;border:1px solid #86efac;border-radius:10px;padding:12px;display:grid;gap:8px">' +
-            '<div style="font-weight:700;color:#166534;font-size:13px">&#9989; Token Generated (copy now — stored hashed in DB):</div>' +
-            '<div class="mono" style="background:#fff;padding:8px;border-radius:6px;border:1px solid #bbf7d0;word-break:break-all">' + esc(lastGeneratedToken.token) + '</div>' +
-            '<div style="display:flex;gap:8px;flex-wrap:wrap">' +
-              '<button type="button" class="btn sm green" onclick="copyText(\'' + esc(lastGeneratedToken.token) + '\', \'Enrollment Token\')">Copy Token</button>' +
-            '</div>' +
-          '</div>' : '') +
+          (lastGeneratedToken && (lastGeneratedToken.token || lastGeneratedToken.enrollment_token || lastGeneratedToken.code) ? (() => {
+            const tokStr = lastGeneratedToken.token || lastGeneratedToken.enrollment_token || lastGeneratedToken.code || '';
+            return '<div style="margin-top:14px;background:#f0fdf4;border:1px solid #86efac;border-radius:10px;padding:12px;display:grid;gap:8px">' +
+              '<div style="font-weight:700;color:#166534;font-size:13px">&#9989; Token Generated (copy now — stored hashed in DB):</div>' +
+              '<div class="mono" style="background:#fff;padding:8px;border-radius:6px;border:1px solid #bbf7d0;word-break:break-all">' + esc(tokStr) + '</div>' +
+              '<div style="display:flex;gap:8px;flex-wrap:wrap">' +
+                '<button type="button" class="btn sm green" onclick="copyText(\'' + esc(tokStr) + '\', \'Enrollment Token\')">Copy Token</button>' +
+              '</div>' +
+            '</div>';
+          })() : '') +
         '</div>' +
 
         (isLiveMode()
