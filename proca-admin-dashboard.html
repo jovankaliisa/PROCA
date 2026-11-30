@@ -776,10 +776,16 @@
       let data = null;
       try { data = text ? JSON.parse(text) : null; } catch { data = { raw: text }; }
       if (!res.ok) {
-        const errMsg = (data && (data.message || data.error_description || data.error || data.msg)) || ('HTTP ' + res.status);
+        const pick = (v) => {
+          if (!v) return '';
+          if (typeof v === 'string') return v;
+          if (typeof v === 'object') return v.message || v.error_description || v.msg || v.details || v.hint || JSON.stringify(v);
+          return String(v);
+        };
+        const errMsg = pick(data?.message) || pick(data?.error_description) || pick(data?.error) || pick(data?.msg) || pick(data?.raw) || ('HTTP ' + res.status);
         const err = new Error(errMsg);
         err.status = res.status;
-        err.code = data && data.code;
+        err.code = data && (data.code || data.error?.code);
         throw err;
       }
       return data;
@@ -1886,14 +1892,32 @@
               } else {
                 throw new Error(errTxt || 'Supabase signup failed');
               }
-            } else if (signData.user && signData.user.id) {
-              resolvedId = signData.user.id;
-              userJwt = signData.access_token || null;
+            } else {
+              const candUser = signData.user || signData;
+              const candId = candUser && candUser.id;
+              const isObfuscatedExisting = Array.isArray(candUser?.identities) && candUser.identities.length === 0;
+              if (isObfuscatedExisting) {
+                const tokRes = await fetch(SB_URL + '/auth/v1/token?grant_type=password', {
+                  method: 'POST',
+                  headers: { 'apikey': SB_ANON, 'Content-Type': 'application/json' },
+                  body: JSON.stringify({ email, password })
+                });
+                const tokData = await tokRes.json().catch(() => ({}));
+                if (tokRes.ok && tokData.user && tokData.user.id) {
+                  resolvedId = tokData.user.id;
+                  userJwt = tokData.access_token;
+                } else {
+                  throw new Error(email + ' already exists in Supabase Auth without a readable profile row. Run proca-supabase-helpers.sql in Supabase SQL Editor, then click Create / Assign again.');
+                }
+              } else if (candId) {
+                resolvedId = candId;
+                userJwt = signData.access_token || signData.session?.access_token || null;
+              }
             }
           }
 
           if (!resolvedId) {
-            throw new Error('Could not resolve Supabase user ID for ' + email);
+            throw new Error('Could not resolve Supabase user ID for ' + email + '. Run proca-supabase-helpers.sql in Supabase SQL Editor and turn OFF "Confirm email" under Authentication -> Providers -> Email.');
           }
 
           // 4. Ensure profiles row exists
@@ -2068,20 +2092,24 @@
       if (isLiveMode()) {
         if (!liveState.activeSchoolId) return showToast('Select or register a school first.');
         try {
+          const payload = {
+            school_id: liveState.activeSchoolId,
+            max_uses: max,
+            expires_in_hours: 72
+          };
+          if (lab) payload.lab_id = lab;
+          if (prefix) payload.label_prefix = prefix;
           const res = await sbFetch('/functions/v1/create-enrollment-token', {
             method: 'POST',
-            body: JSON.stringify({
-              school_id: liveState.activeSchoolId,
-              lab_id: lab || null,
-              label_prefix: prefix || undefined,
-              max_uses: max,
-              expires_in_hours: 72
-            })
+            body: JSON.stringify(payload)
           });
           lastGeneratedToken = res;
           await syncFromSupabase('Real enrollment token created in Supabase!');
         } catch (err) {
-          showToast('Token creation failed: ' + err.message);
+          const msg = err.status === 404
+            ? 'Edge Function create-enrollment-token is not deployed in Supabase yet.'
+            : (err.message || 'Unknown error');
+          showToast('Token creation failed: ' + msg);
         }
         return;
       }
