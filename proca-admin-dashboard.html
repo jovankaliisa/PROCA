@@ -1040,6 +1040,16 @@
       render();
     }
 
+    async function ensureSchoolAdminMembership(schoolId) {
+      if (!schoolId || !liveUserMeta.id || liveUserMeta.isSchoolAdmin) return;
+      await sbFetch('/rest/v1/memberships?on_conflict=school_id,user_id', {
+        method: 'POST',
+        headers: { 'Prefer': 'resolution=merge-duplicates,return=minimal' },
+        body: JSON.stringify({ school_id: schoolId, user_id: liveUserMeta.id, role: 'school_admin', is_active: true })
+      }).catch(() => {});
+      liveUserMeta.isSchoolAdmin = true;
+    }
+
     async function joinSchoolAsAdmin(schoolId) {
       try {
         await sbFetch('/rest/v1/memberships?on_conflict=school_id,user_id', {
@@ -2037,6 +2047,7 @@
     async function deviceCmd(id, type) {
       if (isLiveMode()) {
         try {
+          await ensureSchoolAdminMembership(liveState.activeSchoolId);
           await sbFetch('/functions/v1/issue-command', {
             method: 'POST',
             body: JSON.stringify({ device_ids: [id], command_type: type, payload: {} })
@@ -2065,6 +2076,7 @@
         const ids = liveState.devices.filter(d => d.status !== 'Revoked').map(d => d.id);
         if (!ids.length) return showToast('No enrolled devices in Supabase.');
         try {
+          await ensureSchoolAdminMembership(liveState.activeSchoolId);
           await sbFetch('/functions/v1/issue-command', {
             method: 'POST',
             body: JSON.stringify({ device_ids: ids, command_type: type, payload: {} })
@@ -2092,6 +2104,7 @@
       if (isLiveMode()) {
         if (!liveState.activeSchoolId) return showToast('Select or register a school first.');
         try {
+          await ensureSchoolAdminMembership(liveState.activeSchoolId);
           const payload = {
             school_id: liveState.activeSchoolId,
             max_uses: max,
@@ -2099,17 +2112,36 @@
           };
           if (lab) payload.lab_id = lab;
           if (prefix) payload.label_prefix = prefix;
-          const res = await sbFetch('/functions/v1/create-enrollment-token', {
-            method: 'POST',
-            body: JSON.stringify(payload)
-          });
+          let res;
+          try {
+            res = await sbFetch('/functions/v1/create-enrollment-token', {
+              method: 'POST',
+              body: JSON.stringify(payload)
+            });
+          } catch (edgeErr) {
+            // Fallback to Postgres RPC created by proca-supabase-helpers.sql
+            try {
+              res = await sbFetch('/rest/v1/rpc/create_proca_enrollment_token', {
+                method: 'POST',
+                body: JSON.stringify({
+                  p_school_id: liveState.activeSchoolId,
+                  p_lab_id: lab || null,
+                  p_label_prefix: prefix || null,
+                  p_max_uses: max,
+                  p_expires_in_hours: 72
+                })
+              });
+            } catch (rpcErr) {
+              const reason = rpcErr.status === 404
+                ? (edgeErr.message + ' — Run proca-supabase-helpers.sql in Supabase SQL Editor to enable instant token creation.')
+                : rpcErr.message;
+              throw new Error(reason);
+            }
+          }
           lastGeneratedToken = res;
           await syncFromSupabase('Real enrollment token created in Supabase!');
         } catch (err) {
-          const msg = err.status === 404
-            ? 'Edge Function create-enrollment-token is not deployed in Supabase yet.'
-            : (err.message || 'Unknown error');
-          showToast('Token creation failed: ' + msg);
+          showToast('Token creation failed: ' + (err.message || 'Unknown error'));
         }
         return;
       }
@@ -2146,6 +2178,7 @@
       if (isLiveMode()) {
         if (!liveState.activeSchoolId) return showToast('Select or register a school first.');
         try {
+          await ensureSchoolAdminMembership(liveState.activeSchoolId);
           const res = await sbFetch('/functions/v1/publish-policy', {
             method: 'POST',
             body: JSON.stringify({
@@ -2213,6 +2246,7 @@
         const ids = target === 'ALL' ? liveState.devices.filter(d => d.status !== 'Revoked').map(d => d.id) : [target];
         if (!ids.length) return showToast('No enrolled devices in Supabase.');
         try {
+          await ensureSchoolAdminMembership(liveState.activeSchoolId);
           await sbFetch('/functions/v1/issue-command', {
             method: 'POST',
             body: JSON.stringify({ device_ids: ids, command_type: type, payload: urlVal ? { urls: [urlVal] } : {} })
@@ -2248,6 +2282,7 @@
       if (isLiveMode()) {
         if (!liveState.activeSchoolId) return showToast('Select or register a school first.');
         try {
+          await ensureSchoolAdminMembership(liveState.activeSchoolId);
           await sbFetch('/functions/v1/set-master-pin', {
             method: 'POST',
             body: JSON.stringify({ school_id: liveState.activeSchoolId, pin })
