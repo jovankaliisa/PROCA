@@ -49,15 +49,19 @@
     }
     .sidebar-backdrop.open { display: block; }
 
-    /* LEFT SIDEBAR */
+    /* LEFT SIDEBAR - FIXED SCROLLABLE MENU */
     .sidebar {
       width: 252px;
+      height: 100vh;
+      height: 100dvh;
+      position: sticky;
+      top: 0;
       background: linear-gradient(180deg, #061838 0%, #092149 100%);
       color: #cbd5e1;
       display: flex;
       flex-direction: column;
-      justify-content: space-between;
       flex-shrink: 0;
+      overflow: hidden;
       transition: width .2s ease, transform .22s cubic-bezier(0.16, 1, 0.3, 1);
       z-index: 80;
     }
@@ -70,6 +74,7 @@
       justify-content: space-between;
       gap: 10px;
       border-bottom: 1px solid rgba(255,255,255,0.08);
+      flex-shrink: 0;
     }
     .brand-inner { display: flex; align-items: center; gap: 11px; margin: 0 auto; flex-direction: column; text-align: center; }
     .sidebar.collapsed .brand-inner { flex-direction: row; }
@@ -89,13 +94,28 @@
       color: #fff; align-items: center; justify-content: center; cursor: pointer;
     }
 
-    .nav { padding: 10px; display: flex; flex-direction: column; gap: 2px; overflow-y: auto; flex: 1; }
+    .nav {
+      padding: 10px;
+      display: flex;
+      flex-direction: column;
+      gap: 3px;
+      overflow-y: auto;
+      overflow-x: hidden;
+      flex: 1;
+      min-height: 0;
+      -webkit-overflow-scrolling: touch;
+      overscroll-behavior: contain;
+      scrollbar-width: thin;
+      scrollbar-color: rgba(255,255,255,0.28) transparent;
+    }
+    .nav::-webkit-scrollbar { width: 5px; }
+    .nav::-webkit-scrollbar-thumb { background: rgba(255,255,255,0.25); border-radius: 99px; }
     .nav-btn {
       width: 100%; border: 0; background: transparent; color: #cbd5e1;
       padding: 9px 12px; border-radius: 9px; font-size: 13px; font-weight: 500;
       display: flex; align-items: center; justify-content: space-between; gap: 10px;
       cursor: pointer; text-align: left; font-family: inherit;
-      transition: background .15s, color .15s; min-height: 38px;
+      transition: background .15s, color .15s; min-height: 38px; flex-shrink: 0;
     }
     .nav-btn:hover { background: rgba(255,255,255,0.08); color: #fff; }
     .nav-btn.active {
@@ -110,13 +130,19 @@
       padding: 12px 14px;
       border-top: 1px solid rgba(255,255,255,0.08);
       text-align: center;
+      flex-shrink: 0;
     }
     .sys-pill {
       display: inline-flex; align-items: center; gap: 7px;
       background: rgba(16, 185, 129, 0.14); border: 1px solid rgba(16, 185, 129, 0.35);
       color: #6ee7b7; border-radius: 999px; padding: 5px 14px; font-size: 12px; font-weight: 600;
+      cursor: pointer;
+    }
+    .sys-pill.offline {
+      background: rgba(245, 158, 11, 0.14); border-color: rgba(245, 158, 11, 0.35); color: #fcd34d;
     }
     .sys-dot { width: 8px; height: 8px; border-radius: 99px; background: #22c55e; }
+    .sys-pill.offline .sys-dot { background: #f59e0b; }
     .ver { font-size: 11px; color: #94a3b8; margin-top: 6px; }
 
     /* MAIN SHELL */
@@ -141,7 +167,7 @@
     .school-select {
       padding: 7px 10px; border-radius: 9px; border: 1px solid var(--border);
       background: #f8fafc; font-size: 12.5px; font-weight: 600; color: #0b2242;
-      font-family: inherit; cursor: pointer; max-width: 190px; min-height: 38px;
+      font-family: inherit; cursor: pointer; max-width: 210px; min-height: 38px;
     }
     .badge-count {
       position: absolute; top: -5px; right: -5px;
@@ -251,6 +277,7 @@
       background: var(--blue-600); color: #fff; min-height: 38px; white-space: nowrap;
     }
     .btn:hover { background: var(--blue-700); }
+    .btn:disabled { opacity: 0.6; cursor: not-allowed; }
     .btn.sec { background: #f1f5f9; color: #0f172a; border: 1px solid var(--border); }
     .btn.sec:hover { background: #e2e8f0; }
     .btn.green { background: var(--green); color: #fff; }
@@ -263,6 +290,13 @@
       font-size: 13px; font-family: inherit; background: #fff; min-height: 38px;
     }
     .form-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(180px, 1fr)); gap: 12px; }
+
+    .inline-note {
+      margin-top: 10px; padding: 10px 12px; border-radius: 8px; font-size: 12.5px; line-height: 1.5;
+    }
+    .inline-note.ok { background: #f0fdf4; border: 1px solid #bbf7d0; color: #166534; }
+    .inline-note.err { background: #fef2f2; border: 1px solid #fecaca; color: #991b1b; }
+    .inline-note.warn { background: #fffbeb; border: 1px solid #fde68a; color: #92400e; }
 
     .table-wrap { width: 100%; overflow-x: auto; -webkit-overflow-scrolling: touch; }
     table { width: 100%; min-width: 540px; border-collapse: collapse; font-size: 13px; }
@@ -300,6 +334,8 @@
         top: 0;
         left: 0;
         bottom: 0;
+        height: 100vh;
+        height: 100dvh;
         width: 268px !important;
         transform: translateX(-100%);
         box-shadow: 12px 0 32px rgba(6, 23, 52, 0.35);
@@ -334,29 +370,29 @@
 
   <!-- LEFT NAVIGATION SIDEBAR / MOBILE DRAWER -->
   <aside class="sidebar" id="sidebar">
-    <div>
-      <div class="brand-box">
-        <div class="brand-inner">
-          <div class="brand-crest">
-            <svg width="26" height="26" viewBox="0 0 24 24" fill="none" stroke="#FBBF24" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
-              <path d="M22 10v6M2 10l10-5 10 5-10 5z"/>
-              <path d="M6 12v5c3 3 9 3 12 0v-5"/>
-            </svg>
-          </div>
-          <div class="hide-col">
-            <div class="brand-name">PROCA</div>
-            <div class="brand-tag">Secure. Manage. Educate.</div>
-          </div>
+    <div class="brand-box">
+      <div class="brand-inner">
+        <div class="brand-crest">
+          <svg width="26" height="26" viewBox="0 0 24 24" fill="none" stroke="#FBBF24" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+            <path d="M22 10v6M2 10l10-5 10 5-10 5z"/>
+            <path d="M6 12v5c3 3 9 3 12 0v-5"/>
+          </svg>
         </div>
-        <button type="button" class="mobile-close-btn" onclick="closeMobileDrawer()" aria-label="Close Menu">&times;</button>
+        <div class="hide-col">
+          <div class="brand-name">PROCA</div>
+          <div class="brand-tag">Secure. Manage. Educate.</div>
+        </div>
       </div>
-
-      <nav class="nav" id="sidebar-nav"></nav>
+      <button type="button" class="mobile-close-btn" onclick="closeMobileDrawer()" aria-label="Close Menu">&times;</button>
     </div>
 
+    <nav class="nav" id="sidebar-nav"></nav>
+
     <div class="sidebar-foot hide-col">
-      <div class="sys-pill"><span class="sys-dot"></span>System Online</div>
-      <div class="ver">v1.0.0</div>
+      <button type="button" class="sys-pill" id="sb-status-pill" onclick="openSection('system_config')">
+        <span class="sys-dot"></span><span id="sb-status-text">System Online</span>
+      </button>
+      <div class="ver">v1.1.0</div>
     </div>
   </aside>
 
@@ -369,7 +405,7 @@
         </button>
         <div class="title-wrap">
           <h1 class="top-title">PROCA Admin Dashboard</h1>
-          <p class="top-sub">Manage your school&apos;s Android devices and policies</p>
+          <p class="top-sub">Manage schools, users, Android devices, and Chrome policies</p>
         </div>
       </div>
 
@@ -410,6 +446,12 @@
     const STORE_KEY = 'proca_admin_suite_v2';
     const SHARED_KEY = 'proca_html_shared_state_v1';
     const AUTH_KEY = 'proca_admin_auth_v1';
+    const _memStore = {};
+    const safeStorage = {
+      getItem(k) { try { return window.localStorage.getItem(k); } catch { return Object.prototype.hasOwnProperty.call(_memStore, k) ? _memStore[k] : null; } },
+      setItem(k, v) { _memStore[k] = String(v); try { window.localStorage.setItem(k, String(v)); } catch {} },
+      removeItem(k) { delete _memStore[k]; try { window.localStorage.removeItem(k); } catch {} }
+    };
 
     const MENU_ITEMS = [
       { id: 'dashboard', label: 'Dashboard', icon: 'grid' },
@@ -454,68 +496,58 @@
 
     function createInitialData() {
       return {
-        activeSchoolId: 'sch-greenwood',
+        activeSchoolId: 'sch-archbishop',
         schools: [
+          { id: 'sch-archbishop', name: 'Archbishop SS', slug: 'archbishop-ss', entraTid: '8f3e21c0-4a7b-4f10-9a2e-110293847566', primaryColor: '#0B2242', secondaryColor: '#1E3A8A', accentColor: '#38BDF8', welcomeTitle: 'Welcome to Archbishop SS', tagline: 'Managed by Proca', status: 'Active' },
           { id: 'sch-greenwood', name: 'Greenwood High School', slug: 'greenwood-high', entraTid: '4b92a110-7c21-4091-b110-445566778899', primaryColor: '#0F4C5C', secondaryColor: '#1E293B', accentColor: '#38BDF8', welcomeTitle: 'Welcome to Greenwood High', tagline: 'Managed by Proca', status: 'Active' },
-          { id: 'sch-archbishop', name: 'Archbishop SS', slug: 'archbishop-ss', entraTid: '8f3e21c0-4a7b-4f10-9a2e-110293847566', primaryColor: '#0B2242', secondaryColor: '#1E3A8A', accentColor: '#FBBF24', welcomeTitle: 'Welcome to Archbishop SS', tagline: 'Managed by Proca', status: 'Active' },
           { id: 'sch-st-mary', name: 'St. Mary College', slug: 'st-mary-college', entraTid: '2c11d490-81aa-4550-9910-123123123123', primaryColor: '#14532D', secondaryColor: '#0F172A', accentColor: '#4ADE80', welcomeTitle: 'Welcome to St. Mary College', tagline: 'Managed by Proca', status: 'Active' }
         ],
         labs: [
-          { id: 'lab-1', schoolId: 'sch-greenwood', name: 'Computer Lab 1', location: 'Science Wing' },
-          { id: 'lab-2', schoolId: 'sch-greenwood', name: 'Biology Lab 2', location: 'Block B' },
-          { id: 'lab-3', schoolId: 'sch-archbishop', name: 'ICT Lab Main', location: 'Admin Block' },
-          { id: 'lab-4', schoolId: 'sch-st-mary', name: 'Library Kiosk', location: 'Library Floor 1' }
+          { id: 'lab-1', schoolId: 'sch-archbishop', name: 'Lab 02', location: 'Admin Block' },
+          { id: 'lab-2', schoolId: 'sch-greenwood', name: 'Computer Lab 1', location: 'Science Wing' },
+          { id: 'lab-3', schoolId: 'sch-st-mary', name: 'Library Kiosk', location: 'Library Floor 1' }
         ],
         classes: [
-          { id: 'cls-1', schoolId: 'sch-greenwood', name: 'Biology Form 3', teacherEmail: 'mary.nakato@greenwood.edu', studentCount: 34 },
-          { id: 'cls-2', schoolId: 'sch-greenwood', name: 'ICT Senior 4', teacherEmail: 'peter.opio@greenwood.edu', studentCount: 41 },
-          { id: 'cls-3', schoolId: 'sch-archbishop', name: 'Mathematics S2', teacherEmail: 'grace.namono@archbishopss.edu', studentCount: 38 }
+          { id: 'cls-1', schoolId: 'sch-archbishop', name: 'S.4 Physics', teacherEmail: 'mr.okello@archbishopss.edu', studentCount: 38 },
+          { id: 'cls-2', schoolId: 'sch-greenwood', name: 'Biology Form 3', teacherEmail: 'mary.nakato@greenwood.edu', studentCount: 34 }
         ],
         devices: [
-          { id: 'GV-DEV-001', schoolId: 'sch-greenwood', label: 'Galaxy Tab A7 - Lab 1', model: 'Samsung Galaxy Tab A7', os: 'Android 14', lab: 'Computer Lab 1', student: 'Grace Namukasa', app: 'Google Chrome', status: 'Online', locked: false, policyVer: 'v1.2', lastSeen: 'Just now' },
-          { id: 'GV-DEV-002', schoolId: 'sch-greenwood', label: 'Galaxy Tab A8 - Lab 2', model: 'Samsung Galaxy Tab A8', os: 'Android 14', lab: 'Biology Lab 2', student: 'Samuel Okello', app: 'Khan Academy', status: 'Online', locked: false, policyVer: 'v1.2', lastSeen: '1m ago' },
-          { id: 'GV-DEV-003', schoolId: 'sch-greenwood', label: 'Lenovo M10 - Lab 2', model: 'Lenovo Tab M10', os: 'Android 13', lab: 'Biology Lab 2', student: 'Brenda Kigozi', app: 'Microsoft Word', status: 'Locked', locked: true, policyVer: 'v1.2', lastSeen: '2m ago' },
-          { id: 'GV-DEV-004', schoolId: 'sch-greenwood', label: 'Pixel 7a - Spare 04', model: 'Google Pixel 7a', os: 'Android 15', lab: 'Computer Lab 1', student: '', app: 'Sign-In Screen', status: 'Offline', locked: false, policyVer: 'v1.1', lastSeen: '3h ago' },
-          { id: 'AB-DEV-101', schoolId: 'sch-archbishop', label: 'Archbishop Lab 01', model: 'Samsung Galaxy A15', os: 'Android 14', lab: 'ICT Lab Main', student: 'Daniel Kato', app: 'Proca Launcher', status: 'Online', locked: false, policyVer: 'v1.4', lastSeen: 'Just now' },
+          { id: 'AB-DEV-101', schoolId: 'sch-archbishop', label: 'Lab 02 - Student 01', model: 'Samsung Galaxy A15', os: 'Android 14', lab: 'Lab 02', student: 'Grace Namukasa', app: 'com.android.chrome', status: 'Online', locked: false, policyVer: 'v1.4', lastSeen: 'Just now' },
+          { id: 'GV-DEV-001', schoolId: 'sch-greenwood', label: 'Galaxy Tab A7 - Lab 1', model: 'Samsung Galaxy Tab A7', os: 'Android 14', lab: 'Computer Lab 1', student: 'Samuel Okello', app: 'org.khanacademy.android', status: 'Online', locked: false, policyVer: 'v1.2', lastSeen: '1m ago' },
           { id: 'SM-DEV-201', schoolId: 'sch-st-mary', label: 'Library Tablet 01', model: 'Lenovo Tab M10', os: 'Android 13', lab: 'Library Kiosk', student: '', app: 'Sign-In Screen', status: 'Online', locked: false, policyVer: 'v1.0', lastSeen: '4m ago' }
         ],
         users: [
-          { id: 'u-1', schoolId: 'sch-greenwood', name: 'Nassaazi Harriet', email: 'nassaaziharriet61@gmail.com', role: 'super_admin', classOrLab: 'All Schools', status: 'Active' },
-          { id: 'u-2', schoolId: 'sch-greenwood', name: 'Teacher Mary Nakato', email: 'mary.nakato@greenwood.edu', role: 'teacher', classOrLab: 'Biology Form 3', status: 'Active' },
-          { id: 'u-3', schoolId: 'sch-greenwood', name: 'Peter Opio', email: 'peter.opio@greenwood.edu', role: 'school_admin', classOrLab: 'ICT Senior 4', status: 'Active' },
-          { id: 'u-4', schoolId: 'sch-greenwood', name: 'Grace Namukasa', email: 'grace.namukasa@greenwood.edu', role: 'student', classOrLab: 'Biology Form 3', status: 'Active' },
-          { id: 'u-5', schoolId: 'sch-greenwood', name: 'Samuel Okello', email: 'samuel.okello@greenwood.edu', role: 'student', classOrLab: 'Biology Form 3', status: 'Active' },
-          { id: 'u-6', schoolId: 'sch-archbishop', name: 'Daniel Kato', email: 'daniel.kato@archbishopss.edu', role: 'student', classOrLab: 'Mathematics S2', status: 'Active' }
+          { id: 'u-1', schoolId: 'sch-archbishop', name: 'Nassaazi Harriet', email: 'nassaaziharriet61@gmail.com', role: 'super_admin', classOrLab: 'All Schools', status: 'Active' },
+          { id: 'u-2', schoolId: 'sch-archbishop', name: 'Mr. Okello', email: 'okello@archbishopss.edu', role: 'teacher', classOrLab: 'S.4 Physics', status: 'Active' },
+          { id: 'u-3', schoolId: 'sch-archbishop', name: 'Grace Namukasa', email: 'grace.namukasa@archbishopss.edu', role: 'student', classOrLab: 'S.4 Physics', status: 'Active' }
         ],
         policy: {
-          schoolVer: 'v1.2',
+          schoolVer: 'v1.4',
           labVer: 'v1.1',
           classVer: 'v1.0',
-          lastPublished: 'Today, 10:24 AM',
+          lastPublished: 'Today, 10:09 AM',
           scope: 'school',
           mode: 'allowlist',
-          allowedPackages: 'com.android.chrome\ncom.microsoft.skydrive\ncom.microsoft.office.word\ncom.microsoft.office.excel\norg.khanacademy.android\nus.zoom.videomeetings',
+          allowedPackages: 'com.android.chrome\ncom.microsoft.office.word\ncom.microsoft.office.excel\ncom.microsoft.office.powerpoint\ncom.microsoft.office.onenote\ncom.microsoft.office.outlook\ncom.google.android.apps.docs\nus.zoom.videomeetings\ncom.google.android.calculator\ncom.microsoft.teams\ncom.microsoft.skydrive',
           blockedPackages: 'com.zhiliaoapp.musically\ncom.instagram.android\ncom.facebook.katana\ncom.whatsapp\ncom.snapchat.android',
           blockedCategories: ['SOCIAL', 'GAME'],
           chromeBlocklist: 'facebook.com\ntiktok.com\ninstagram.com\nsnapchat.com',
           chromeAllowlist: 'khanacademy.org\noffice.com\nwikipedia.org',
-          chromeHomepage: 'https://portal.greenwood.edu',
+          chromeHomepage: 'https://portal.archbishopss.edu',
           leaseDays: 7,
+          adminExitEnabled: true,
           disallowFactoryReset: true,
           disallowSafeBoot: true,
           disallowUsbDebug: true
         },
         tokens: [
-          { code: 'PROCA-7G2K-99PL', schoolId: 'sch-greenwood', lab: 'Computer Lab 1', uses: '4 / 25', expires: 'In 64h' },
-          { code: 'PROCA-4M8Q-12ZX', schoolId: 'sch-archbishop', lab: 'ICT Lab Main', uses: '12 / 30', expires: 'In 18h' }
+          { code: 'PROCA-4M8Q-12ZX', schoolId: 'sch-archbishop', lab: 'Lab 02', uses: '12 / 30', expires: 'In 18h' }
         ],
         commands: [
-          { seq: 48, device: 'Galaxy Tab A7 - Lab 1', type: 'SYNC_POLICY', status: 'Succeeded', actor: 'school_admin', time: '5 min ago' },
-          { seq: 47, device: 'Lenovo M10 - Lab 2', type: 'LOCK_DEVICE', status: 'Succeeded', actor: 'teacher', time: '8 min ago' }
+          { seq: 48, device: 'Lab 02 - Student 01', type: 'SYNC_POLICY', status: 'Succeeded', actor: 'school_admin', time: '5 min ago' }
         ],
         assets: [
-          { name: 'school-crest-shield.png', kind: 'Logo', schoolId: 'sch-greenwood', path: 'school-assets/sch-greenwood/logo.png', size: '142 KB' },
-          { name: 'kiosk-gradient-wallpaper.jpg', kind: 'Wallpaper', schoolId: 'sch-greenwood', path: 'school-assets/sch-greenwood/wallpaper.jpg', size: '618 KB' }
+          { name: 'archbishop-crest.png', kind: 'Logo', schoolId: 'sch-archbishop', path: 'school-assets/sch-archbishop/logo.png', size: '142 KB' }
         ],
         security: {
           masterPin: '123456',
@@ -525,15 +557,13 @@
           backupFrequency: 'Daily 02:00 UTC'
         },
         activities: [
-          { color: '#22c55e', title: 'Device enrolled', detail: 'Galaxy Tab A7 - Lab 1', time: '2 min ago' },
-          { color: '#2563eb', title: 'Policy published', detail: 'School Policy v1.2', time: '5 min ago' },
-          { color: '#f59e0b', title: 'Command executed', detail: 'Lock device - Lab 2', time: '8 min ago' },
-          { color: '#7c3aed', title: 'New user added', detail: 'Teacher Mary Nakato', time: '12 min ago' }
+          { color: '#22c55e', title: 'Device enrolled', detail: 'Lab 02 - Student 01', time: '2 min ago' },
+          { color: '#2563eb', title: 'Policy published', detail: 'School Policy v1.4', time: '5 min ago' },
+          { color: '#7c3aed', title: 'New user added', detail: 'Mr. Okello (teacher)', time: '12 min ago' }
         ],
         notifications: [
-          { id: 'n1', level: 'High', title: '1 device offline > 2h', detail: 'Pixel 7a - Spare 04 last synced 3h ago', read: false },
-          { id: 'n2', level: 'Medium', title: 'Enrollment token expiring soon', detail: 'PROCA-4M8Q-12ZX expires in 18 hours', read: false },
-          { id: 'n3', level: 'Info', title: 'Ed25519 Policy v1.2 active', detail: 'Signed with proca-ed25519-04', read: false }
+          { id: 'n1', level: 'Medium', title: 'Enrollment token expiring soon', detail: 'PROCA-4M8Q-12ZX expires in 18 hours', read: false },
+          { id: 'n2', level: 'Info', title: 'Ed25519 Policy v1.4 active', detail: 'Chrome managed profile & trace logging enabled', read: false }
         ]
       };
     }
@@ -546,11 +576,11 @@
           const rt = hp.get('refresh_token') || '';
           if (at) {
             const next = { mode: 'supabase', accessToken: at, refreshToken: rt, email: 'Microsoft 365 User', name: 'Administrator', role: 'Live Supabase' };
-            localStorage.setItem(AUTH_KEY, JSON.stringify(next));
+            safeStorage.setItem(AUTH_KEY, JSON.stringify(next));
             history.replaceState(null, '', window.location.pathname + window.location.search);
           }
         }
-        return JSON.parse(localStorage.getItem(AUTH_KEY) || '{}');
+        return JSON.parse(safeStorage.getItem(AUTH_KEY) || '{}');
       } catch {
         return {};
       }
@@ -562,14 +592,15 @@
     let liveDiagnostics = null;
     let liveUserMeta = { id: liveAuth.userId || '', email: liveAuth.email || '', isPlatformAdmin: false, isSchoolAdmin: false };
     let lastGeneratedToken = null;
-    let lastUserActionNote = '';
+    let lastUserActionNote = null;
+    let lastSchoolActionNote = null;
 
     let state = (() => {
       try {
-        const raw = localStorage.getItem(STORE_KEY);
+        const raw = safeStorage.getItem(STORE_KEY);
         if (!raw) {
           const init = createInitialData();
-          localStorage.setItem(STORE_KEY, JSON.stringify(init));
+          safeStorage.setItem(STORE_KEY, JSON.stringify(init));
           return init;
         }
         return JSON.parse(raw);
@@ -593,7 +624,7 @@
         lastPublished: 'Never',
         scope: 'school',
         mode: 'allowlist',
-        allowedPackages: 'com.android.chrome\ncom.microsoft.skydrive\ncom.microsoft.office.word\norg.khanacademy.android',
+        allowedPackages: 'com.android.chrome\ncom.microsoft.office.word\ncom.microsoft.office.excel\ncom.microsoft.office.powerpoint\ncom.microsoft.office.onenote\ncom.microsoft.office.outlook\ncom.google.android.apps.docs\nus.zoom.videomeetings\ncom.google.android.calculator\ncom.microsoft.teams\ncom.microsoft.skydrive',
         blockedPackages: 'com.zhiliaoapp.musically\ncom.instagram.android\ncom.facebook.katana\ncom.whatsapp',
         blockedCategories: ['SOCIAL', 'GAME'],
         chromeBlocklist: 'facebook.com\ntiktok.com\ninstagram.com',
@@ -605,6 +636,7 @@
       tokens: [],
       commands: [],
       sessions: [],
+      assets: [],
       security: {
         masterPin: 'Hashed in Supabase (hidden)',
         signingKid: 'Auto-generated on publish',
@@ -630,10 +662,10 @@
 
     function persist(msg) {
       if (!isLiveMode()) {
-        localStorage.setItem(STORE_KEY, JSON.stringify(state));
+        safeStorage.setItem(STORE_KEY, JSON.stringify(state));
         try {
           const curSchool = getActiveSchool();
-          const shared = JSON.parse(localStorage.getItem(SHARED_KEY) || '{}');
+          const shared = JSON.parse(safeStorage.getItem(SHARED_KEY) || '{}');
           shared.school = Object.assign({}, shared.school || {}, curSchool);
           shared.policy = Object.assign({}, shared.policy || {}, {
             version: parseInt(String(state.policy.schoolVer).replace(/\D/g, ''), 10) || 1,
@@ -643,7 +675,7 @@
             chromeBlocklist: state.policy.chromeBlocklist,
             masterPin: state.security.masterPin
           });
-          localStorage.setItem(SHARED_KEY, JSON.stringify(shared));
+          safeStorage.setItem(SHARED_KEY, JSON.stringify(shared));
         } catch {}
       }
       if (msg) showToast(msg);
@@ -675,7 +707,8 @@
     function showToast(msg) {
       document.getElementById('toast-msg').textContent = msg;
       document.getElementById('toast').classList.add('show');
-      setTimeout(hideToast, 4200);
+      clearTimeout(window.__toastTimer);
+      window.__toastTimer = setTimeout(hideToast, 4500);
     }
     function hideToast() { document.getElementById('toast').classList.remove('show'); }
 
@@ -735,7 +768,7 @@
           const rd = await rr.json();
           liveAuth.accessToken = rd.access_token;
           liveAuth.refreshToken = rd.refresh_token || liveAuth.refreshToken;
-          localStorage.setItem(AUTH_KEY, JSON.stringify(liveAuth));
+          safeStorage.setItem(AUTH_KEY, JSON.stringify(liveAuth));
           res = await fetch(SB_URL + path, Object.assign({}, o, { headers: makeHeaders(liveAuth.accessToken) }));
         }
       }
@@ -764,7 +797,7 @@
         liveAuth.userId = user.id;
         liveAuth.email = liveUserMeta.email;
         liveAuth.name = (user.user_metadata && user.user_metadata.full_name) || liveUserMeta.email.split('@')[0];
-        localStorage.setItem(AUTH_KEY, JSON.stringify(liveAuth));
+        safeStorage.setItem(AUTH_KEY, JSON.stringify(liveAuth));
 
         await sbFetch('/rest/v1/profiles?on_conflict=id', {
           method: 'POST',
@@ -837,7 +870,7 @@
             name: (m.profiles && m.profiles.full_name) || (m.profiles && m.profiles.email) || m.user_id.slice(0, 8),
             email: (m.profiles && m.profiles.email) || '',
             role: m.role,
-            classOrLab: 'Membership',
+            classOrLab: getActiveSchool().name || 'School',
             status: m.is_active ? 'Active' : 'Disabled'
           }));
 
@@ -853,7 +886,7 @@
               model: d.model || 'Android',
               os: d.os_version || 'Android',
               lab: (d.labs && d.labs.name) || 'Unassigned',
-              student: usr ? usr.email : (ses ? ses.user_id.slice(0, 8) : ''),
+              student: usr ? (usr.email || usr.name) : (ses ? ses.user_id.slice(0, 8) : ''),
               app: (ses && ses.foreground_package) || 'Sign-In Screen',
               status: d.status === 'revoked' ? 'Revoked' : (online ? 'Online' : 'Offline'),
               locked: false,
@@ -930,6 +963,7 @@
         if (toastMsg) showToast(toastMsg);
       } catch (err) {
         liveError = err.message || 'Failed to sync from Supabase';
+        showToast('Supabase sync error: ' + liveError);
         if (err.status === 401) {
           signOutLive('Supabase session expired — please sign in again.');
           return;
@@ -991,7 +1025,7 @@
     }
 
     function signOutLive(msg) {
-      localStorage.removeItem(AUTH_KEY);
+      safeStorage.removeItem(AUTH_KEY);
       liveAuth = {};
       liveDiagnostics = null;
       lastGeneratedToken = null;
@@ -1013,38 +1047,6 @@
       }
     }
 
-    function renderModeBanner() {
-      if (!isLiveMode()) {
-        return '<div class="card" style="border-left:4px solid #f59e0b;background:#fffbeb;display:flex;align-items:center;justify-content:space-between;gap:12px;flex-wrap:wrap">' +
-          '<div><strong style="color:#92400e">Preview Mode (Local Browser Demo Only)</strong>' +
-          '<div style="font-size:12.5px;color:#78350f">Tokens, schools, and users added here are NOT sent to Supabase until you sign in below.</div></div>' +
-          '<button type="button" class="btn" onclick="openSection(\'system_config\')">Connect Live Supabase</button>' +
-        '</div>';
-      }
-      const needsPaSql = !liveUserMeta.isPlatformAdmin && liveState.schools.length === 0;
-      const needsJoin = liveState.activeSchoolId && liveUserMeta.isPlatformAdmin && !liveUserMeta.isSchoolAdmin;
-      return '<div class="card" style="border-left:4px solid #16a34a;background:#f0fdf4;display:grid;gap:10px">' +
-        '<div style="display:flex;align-items:center;justify-content:space-between;gap:12px;flex-wrap:wrap">' +
-          '<div><strong style="color:#166534">LIVE SUPABASE CONNECTED</strong> ' +
-          '<span class="pill ok">' + esc(liveUserMeta.isPlatformAdmin ? 'Platform Super Admin' : (liveUserMeta.isSchoolAdmin ? 'School Admin' : 'Authenticated')) + '</span>' +
-          '<div style="font-size:12px;color:#14532d;margin-top:2px">Signed in as <span class="mono">' + esc(liveUserMeta.email) + '</span>' + (liveSyncing ? ' &middot; Syncing...' : '') + '</div></div>' +
-          '<div style="display:flex;gap:8px;flex-wrap:wrap">' +
-            (needsJoin ? '<button type="button" class="btn sm green" onclick="joinSchoolAsAdmin(\'' + esc(liveState.activeSchoolId) + '\')">Join School as Admin</button>' : '') +
-            '<button type="button" class="btn sm sec" onclick="syncFromSupabase(\'Synced latest data from Supabase.\')">Refresh</button>' +
-            '<button type="button" class="btn sm" onclick="runDiagnostics()">Verify SQL &amp; Functions</button>' +
-            '<button type="button" class="btn sm red" onclick="signOutLive(\'Signed out of Live Supabase.\')">Sign Out</button>' +
-          '</div>' +
-        '</div>' +
-        (liveError ? '<div style="background:#fef2f2;border:1px solid #fecaca;color:#991b1b;padding:8px 10px;border-radius:8px;font-size:12.5px">' + esc(liveError) + '</div>' : '') +
-        (needsPaSql ? '<div style="background:#fff;border:1px solid #bbf7d0;padding:10px;border-radius:8px;font-size:12px;color:#0f172a"><strong>First-time SQL setup:</strong> Run this once in Supabase SQL Editor so your account can create schools:<pre class="mono" style="margin:6px 0 0;white-space:pre-wrap;background:#f8fafc;padding:8px;border-radius:6px">INSERT INTO public.platform_admins (user_id, email, display_name) VALUES (\'' + esc(liveUserMeta.id) + '\', \'' + esc(liveUserMeta.email) + '\', \'' + esc(liveAuth.name || 'Admin') + '\') ON CONFLICT (user_id) DO NOTHING;</pre></div>' : '') +
-        (liveDiagnostics ? '<div style="background:#fff;border:1px solid #dbe4f0;padding:10px;border-radius:8px;display:grid;gap:6px">' +
-          '<strong style="font-size:12.5px">Supabase Live Verification:</strong>' +
-          (liveDiagnostics.running ? '<div style="font-size:12px;color:#64748b">Checking Auth, SQL tables, and Edge Functions...</div>' :
-            liveDiagnostics.checks.map(c => '<div style="font-size:12px">' + (c.ok ? '&#9989;' : '&#10060;') + ' <strong>' + esc(c.label) + ':</strong> ' + esc(c.detail) + '</div>').join('')) +
-        '</div>' : '') +
-      '</div>';
-    }
-
     function renderSidebarAndHeader() {
       const ds = activeData();
       const navHtml = MENU_ITEMS.map(item =>
@@ -1059,15 +1061,25 @@
         ? ds.schools.map(s =>
             '<option value="' + esc(s.id) + '"' + (s.id === ds.activeSchoolId ? ' selected' : '') + '>' + esc(s.name) + '</option>'
           ).join('')
-        : '<option value="">No schools in Supabase</option>';
+        : '<option value="">No schools registered yet</option>';
 
       const unread = ds.notifications.filter(n => !n.read).length;
       const badge = document.getElementById('notif-badge');
       badge.textContent = unread;
       badge.style.display = unread > 0 ? 'flex' : 'none';
 
+      const pill = document.getElementById('sb-status-pill');
+      const pillTxt = document.getElementById('sb-status-text');
+      if (isLiveMode()) {
+        pill.classList.remove('offline');
+        pillTxt.textContent = liveSyncing ? 'Syncing...' : 'Supabase Live';
+      } else {
+        pill.classList.add('offline');
+        pillTxt.textContent = 'Preview Mode';
+      }
+
       const displayName = isLiveMode() ? (liveAuth.name || liveUserMeta.email || 'Admin') : (liveAuth.name || 'Nassaazi Harriet');
-      const displayRole = isLiveMode() ? (liveUserMeta.isPlatformAdmin ? 'Live Super Admin' : 'Live Supabase') : 'Preview Mode';
+      const displayRole = isLiveMode() ? (liveUserMeta.isPlatformAdmin ? 'Platform Super Admin' : 'Live Admin') : 'Preview Mode';
       document.getElementById('user-name').textContent = displayName;
       document.getElementById('user-role').textContent = displayRole;
       const parts = String(displayName).trim().split(/\s+/);
@@ -1155,7 +1167,7 @@
             (ds.activities.length ? ds.activities.slice(0, 4).map(a =>
               '<div class="act-item"><span class="act-dot" style="background:' + a.color + '"></span>' +
               '<div><div class="act-title">' + esc(a.title) + '</div><div class="act-meta">' + esc(a.detail) + ' &middot; ' + esc(a.time) + '</div></div></div>'
-            ).join('') : '<div style="font-size:12.5px;color:#64748b">No audit events recorded yet in Supabase.</div>') +
+            ).join('') : '<div style="font-size:12.5px;color:#64748b">No audit events recorded yet.</div>') +
           '</div>' +
         '</div>' +
       '</div>' +
@@ -1218,8 +1230,9 @@
             '<div><label>School Name</label><input id="ns-name" type="text" placeholder="e.g. Kampala High School" required /></div>' +
             '<div><label>Microsoft Entra Tenant ID (optional)</label><input id="ns-tid" type="text" class="mono" placeholder="xxxxxxxx-xxxx-xxxx-xxxx-xxxxxxxxxxxx" /></div>' +
             '<div><label>Primary Brand Color</label><input id="ns-col" type="color" value="#0F4C5C" style="height:38px;width:80px" /></div>' +
-            '<button type="submit" class="btn">Register School</button>' +
+            '<button type="submit" class="btn" id="ns-btn">Register School</button>' +
           '</form>' +
+          (lastSchoolActionNote ? '<div class="inline-note ' + lastSchoolActionNote.type + '">' + esc(lastSchoolActionNote.text) + '</div>' : '') +
         '</div>' +
 
         '<div class="card">' +
@@ -1249,7 +1262,7 @@
         (ds.schools.length ? ds.schools.map(item =>
           '<tr><td><strong>' + esc(item.name) + '</strong></td><td class="mono">' + esc(item.slug) + '</td><td class="mono">' + esc(item.entraTid || '—') + '</td>' +
           '<td><span class="pill ok">' + esc(item.status) + '</span></td>' +
-          '<td><button type="button" class="btn sm sec" onclick="switchSchool(\'' + esc(item.id) + '\')">Select School</button></td></tr>'
+          '<td><button type="button" class="btn sm ' + (item.id === ds.activeSchoolId ? '' : 'sec') + '" onclick="switchSchool(\'' + esc(item.id) + '\')">' + (item.id === ds.activeSchoolId ? 'Active School' : 'Select School') + '</button></td></tr>'
         ).join('') : '<tr><td colspan="5" style="text-align:center;color:#64748b">No schools in Supabase yet. Register one above.</td></tr>') +
         '</tbody></table></div>' +
       '</div>';
@@ -1258,18 +1271,29 @@
     function renderUsers() {
       const ds = activeData();
       const rows = ds.users.filter(u => userFilter === 'all' || u.role === userFilter);
+      const hasSchools = ds.schools.length > 0;
       return '' +
       '<div class="card">' +
         '<div class="card-head"><h2 class="card-title">Add Student, Teacher, or School Admin</h2></div>' +
+        (!hasSchools && isLiveMode()
+          ? '<div class="inline-note warn" style="margin-top:0;margin-bottom:14px">' +
+              '<strong>No school found in Supabase yet.</strong> Register a school in <strong>Schools &amp; Settings</strong> first, or enter a new school name below to auto-create it while adding this user.' +
+            '</div>'
+          : '') +
         '<form onsubmit="addUser(event)" class="form-grid" style="align-items:end">' +
-          '<div><label>Full Name</label><input id="nu-name" type="text" placeholder="e.g. Sarah Namubiru" required /></div>' +
-          '<div><label>Email</label><input id="nu-email" type="email" placeholder="sarah@greenwood.edu" required /></div>' +
+          (hasSchools
+            ? '<div><label>Target School</label><select id="nu-school" required>' +
+                ds.schools.map(s => '<option value="' + esc(s.id) + '"' + (s.id === ds.activeSchoolId ? ' selected' : '') + '>' + esc(s.name) + '</option>').join('') +
+              '</select></div>'
+            : '<div><label>New School Name (auto-creates school)</label><input id="nu-school-new" type="text" placeholder="e.g. Archbishop SS" required /></div>') +
+          '<div><label>Full Name</label><input id="nu-name" type="text" placeholder="e.g. Victor Ssekyanzi" required /></div>' +
+          '<div><label>Email</label><input id="nu-email" type="email" placeholder="user@school.edu" required /></div>' +
           '<div><label>Password (min 6 chars for new user)</label><input id="nu-pass" type="password" minlength="6" placeholder="Leave blank if already in Supabase" /></div>' +
           '<div><label>Role</label><select id="nu-role"><option value="student">Student</option><option value="teacher">Teacher</option><option value="school_admin">School Admin</option></select></div>' +
           '<div><label>Class / Lab</label><input id="nu-class" type="text" value="General" /></div>' +
-          '<div><button type="submit" class="btn" style="width:100%">' + (isLiveMode() ? 'Create / Assign in Supabase' : 'Add User (Preview)') + '</button></div>' +
+          '<div><button type="submit" class="btn" id="nu-btn" style="width:100%">' + (isLiveMode() ? 'Create / Assign in Supabase' : 'Add User (Preview)') + '</button></div>' +
         '</form>' +
-        (lastUserActionNote ? '<div style="margin-top:10px;padding:10px;border-radius:8px;background:#f8fafc;border:1px solid #cbd5e1;font-size:12.5px">' + esc(lastUserActionNote) + '</div>' : '') +
+        (lastUserActionNote ? '<div class="inline-note ' + lastUserActionNote.type + '">' + esc(lastUserActionNote.text) + '</div>' : '') +
       '</div>' +
 
       '<div class="card">' +
@@ -1281,13 +1305,13 @@
             ).join('') +
           '</div>' +
         '</div>' +
-        '<div class="table-wrap"><table><thead><tr><th>Name</th><th>Email</th><th>Role</th><th>Scope</th><th>Status</th><th>Action</th></tr></thead><tbody>' +
+        '<div class="table-wrap"><table><thead><tr><th>Name</th><th>Email</th><th>Role</th><th>School / Scope</th><th>Status</th><th>Action</th></tr></thead><tbody>' +
         (rows.length ? rows.map(u =>
           '<tr><td><strong>' + esc(u.name) + '</strong></td><td class="mono">' + esc(u.email || '—') + '</td>' +
           '<td><span class="pill info">' + esc(u.role) + '</span></td><td>' + esc(u.classOrLab) + '</td>' +
           '<td><span class="pill ' + (u.status==='Active'?'ok':'bad') + '">' + esc(u.status) + '</span></td>' +
           '<td><button type="button" class="btn sm sec" onclick="toggleUserStatus(\'' + esc(u.id) + '\')">' + (u.status==='Active'?'Disable':'Enable') + '</button></td></tr>'
-        ).join('') : '<tr><td colspan="6" style="text-align:center;color:#64748b">No members found for this school in Supabase yet.</td></tr>') +
+        ).join('') : '<tr><td colspan="6" style="text-align:center;color:#64748b">No members found for this school yet.</td></tr>') +
         '</tbody></table></div>' +
       '</div>';
     }
@@ -1347,7 +1371,7 @@
             '<button type="button" class="btn sm sec" onclick="deviceCmd(\'' + esc(d.id) + '\', \'' + (d.locked?'UNLOCK_DEVICE':'LOCK_DEVICE') + '\')">' + (d.locked?'Unlock':'Lock') + '</button>' +
             '<button type="button" class="btn sm sec" onclick="deviceCmd(\'' + esc(d.id) + '\', \'FORCE_LOGOUT\')">Logout</button>' +
           '</td></tr>'
-        ).join('') : '<tr><td colspan="6" style="text-align:center;color:#64748b">No real Android devices enrolled in Supabase yet. Generate a token on the Enrollment page and enter it in the APK.</td></tr>') +
+        ).join('') : '<tr><td colspan="6" style="text-align:center;color:#64748b">No real Android devices enrolled in Supabase yet. Generate a token on the Enrollment page and enter it in the Android app.</td></tr>') +
         '</tbody></table></div>' +
       '</div>';
     }
@@ -1371,14 +1395,14 @@
             '<div><label>Target Lab</label>' +
               (isLiveMode()
                 ? '<select id="et-lab"><option value="">Any / Unassigned</option>' + labs.map(l => '<option value="' + esc(l.id) + '">' + esc(l.name) + '</option>').join('') + '</select>'
-                : '<input id="et-lab" type="text" value="Computer Lab 1" required />') +
+                : '<input id="et-lab" type="text" value="Lab 02" required />') +
             '</div>' +
-            '<div><label>Label Prefix (optional)</label><input id="et-prefix" type="text" placeholder="e.g. LAB1" maxlength="32" /></div>' +
+            '<div><label>Label Prefix (optional)</label><input id="et-prefix" type="text" placeholder="e.g. LAB02" maxlength="32" /></div>' +
             '<div><label>Max Uses</label><input id="et-max" type="number" value="25" min="1" max="500" /></div>' +
             '<button type="submit" class="btn">' + (isLiveMode() ? 'Generate Real Supabase Token (72h)' : 'Generate Preview Token') + '</button>' +
           '</form>' +
           (lastGeneratedToken ? '<div style="margin-top:14px;background:#f0fdf4;border:1px solid #86efac;border-radius:10px;padding:12px;display:grid;gap:8px">' +
-            '<div style="font-weight:700;color:#166534;font-size:13px">&#9989; Real Token Confirmed by Supabase (copy now — stored hashed in DB):</div>' +
+            '<div style="font-weight:700;color:#166534;font-size:13px">&#9989; Token Generated (copy now — stored hashed in DB):</div>' +
             '<div class="mono" style="background:#fff;padding:8px;border-radius:6px;border:1px solid #bbf7d0;word-break:break-all">' + esc(lastGeneratedToken.token) + '</div>' +
             '<div style="display:flex;gap:8px;flex-wrap:wrap">' +
               '<button type="button" class="btn sm green" onclick="copyText(\'' + esc(lastGeneratedToken.token) + '\', \'Enrollment Token\')">Copy Token</button>' +
@@ -1389,7 +1413,7 @@
         (isLiveMode()
           ? '<div class="card">' +
               '<div class="card-head"><h2 class="card-title">Enroll Your Android Phone</h2></div>' +
-              '<p style="font-size:13px;color:#475569;line-height:1.6">1. Generate a real token on the left (starts with <span class="mono">proca_enr_...</span>).<br/>2. Open the installed <strong>Proca MDM</strong> APK on your Android phone.<br/>3. Paste the token and tap <strong>Enroll Device</strong>. Your real phone will appear automatically under <strong>Android Devices</strong>.</p>' +
+              '<p style="font-size:13px;color:#475569;line-height:1.6">1. Generate a real token on the left (starts with <span class="mono">proca_enr_...</span>).<br/>2. Open the installed <strong>Proca MDM</strong> app on your Android phone.<br/>3. Paste the token and tap <strong>Enroll Device</strong>. The phone configures Chrome Managed Profile &amp; traces automatically.</p>' +
               '<div style="margin-top:10px;background:#f8fafc;border:1px solid var(--border);border-radius:8px;padding:10px;overflow-x:auto" class="mono">' +
                 'adb shell dpm set-device-owner com.proca.mdm/.admin.ProcaDeviceAdminReceiver' +
               '</div>' +
@@ -1399,7 +1423,7 @@
               '<form onsubmit="enrollTestDevice(event)" style="display:grid;gap:12px">' +
                 '<div><label>Device Label</label><input id="ed-label" type="text" placeholder="Samsung A15 - Lab 3" required /></div>' +
                 '<div><label>Model</label><input id="ed-model" type="text" value="Samsung Galaxy A15" required /></div>' +
-                '<div><label>Assign Lab</label><input id="ed-lab" type="text" value="Computer Lab 1" /></div>' +
+                '<div><label>Assign Lab</label><input id="ed-lab" type="text" value="Lab 02" /></div>' +
                 '<button type="submit" class="btn green">Add Preview Device</button>' +
               '</form>' +
             '</div>') +
@@ -1409,7 +1433,7 @@
         '<div class="card-head"><h2 class="card-title">' + (isLiveMode() ? 'Supabase Enrollment Tokens (' + ds.tokens.length + ')' : 'Preview Enrollment Tokens') + '</h2></div>' +
         '<div class="table-wrap"><table><thead><tr><th>Token / Record</th><th>Lab</th><th>Usage</th><th>Expires</th></tr></thead><tbody>' +
         (ds.tokens.length ? ds.tokens.map(t => '<tr><td class="mono"><strong>' + esc(t.code) + '</strong></td><td>' + esc(t.lab) + '</td><td>' + esc(t.uses) + '</td><td>' + esc(t.expires) + '</td></tr>').join('')
-          : '<tr><td colspan="4" style="text-align:center;color:#64748b">No enrollment tokens created in Supabase yet.</td></tr>') +
+          : '<tr><td colspan="4" style="text-align:center;color:#64748b">No enrollment tokens created yet.</td></tr>') +
         '</tbody></table></div>' +
       '</div>';
     }
@@ -1420,13 +1444,14 @@
       return '' +
       '<div class="card">' +
         '<div class="card-head">' +
-          '<h2 class="card-title">Android App Policy &amp; Managed Chrome (' + esc(p.schoolVer) + ')</h2>' +
+          '<h2 class="card-title">Android App Policy &amp; Managed Chrome Profile (' + esc(p.schoolVer) + ')</h2>' +
           '<button type="button" class="btn green" onclick="publishPolicy()">Sign &amp; Publish Policy</button>' +
         '</div>' +
         '<div class="form-grid" style="margin-bottom:14px">' +
           '<div><label>Policy Scope</label><select id="pol-scope"><option value="school"' + (p.scope==='school'?' selected':'') + '>School-Wide</option><option value="lab"' + (p.scope==='lab'?' selected':'') + '>Lab Policy</option><option value="class"' + (p.scope==='class'?' selected':'') + '>Class Policy</option></select></div>' +
           '<div><label>Mode</label><select id="pol-mode"><option value="allowlist"' + (p.mode==='allowlist'?' selected':'') + '>Allowlist (Approved Apps Only)</option><option value="blocklist"' + (p.mode==='blocklist'?' selected':'') + '>Blocklist</option></select></div>' +
           '<div><label>Offline Lease (days)</label><input id="pol-lease" type="number" value="' + p.leaseDays + '" /></div>' +
+          '<div><label>Chrome Homepage URL</label><input id="pol-home" type="url" value="' + esc(p.chromeHomepage || '') + '" placeholder="https://portal.school.edu" /></div>' +
         '</div>' +
         '<div style="margin-bottom:14px">' +
           '<label style="display:flex;align-items:center;gap:8px;cursor:pointer;font-size:13px">' +
@@ -1439,7 +1464,7 @@
           '<div><label>Blocked Social / Game Packages (one per line)</label><textarea id="pol-block" rows="5" class="mono">' + esc(p.blockedPackages) + '</textarea></div>' +
         '</div>' +
         '<div class="grid2" style="margin-top:14px">' +
-          '<div><label>Managed Chrome URL Blocklist (Sign-in &amp; Incognito Disabled)</label><textarea id="pol-cblock" rows="4" class="mono">' + esc(p.chromeBlocklist) + '</textarea></div>' +
+          '<div><label>Managed Chrome URL Blocklist (Sign-in &amp; Incognito Disabled, History Preserved)</label><textarea id="pol-cblock" rows="4" class="mono">' + esc(p.chromeBlocklist) + '</textarea></div>' +
           '<div><label>Managed Chrome URL Allowlist</label><textarea id="pol-callow" rows="4" class="mono">' + esc(p.chromeAllowlist) + '</textarea></div>' +
         '</div>' +
       '</div>';
@@ -1455,7 +1480,7 @@
             ds.devices.map(d => '<option value="' + esc(d.id) + '">' + esc(d.label) + '</option>').join('') +
           '</select></div>' +
           '<div><label>Command</label><select id="cmd-type"><option>SYNC_APPS</option><option>SYNC_POLICY</option><option>LOCK_DEVICE</option><option>UNLOCK_DEVICE</option><option>FORCE_LOGOUT</option><option>RESTART</option><option>OPEN_URLS</option></select></div>' +
-          '<div><label>Optional Lesson URL (for OPEN_URLS)</label><input id="cmd-url" type="url" placeholder="https://classroom.greenwood.edu" /></div>' +
+          '<div><label>Optional Lesson URL (for OPEN_URLS)</label><input id="cmd-url" type="url" placeholder="https://classroom.archbishopss.edu" /></div>' +
           '<div><button type="submit" class="btn">Sign &amp; Send Command</button></div>' +
         '</form>' +
       '</div>' +
@@ -1473,8 +1498,8 @@
       const active = ds.devices.filter(d => d.student);
       return '' +
       '<div class="card">' +
-        '<div class="card-head"><h2 class="card-title">Live Student Sessions (' + active.length + ')</h2></div>' +
-        '<div class="table-wrap"><table><thead><tr><th>Student</th><th>Device</th><th>Foreground App</th><th>State</th><th>Controls</th></tr></thead><tbody>' +
+        '<div class="card-head"><h2 class="card-title">Live Student Sessions &amp; Activity Trace (' + active.length + ')</h2></div>' +
+        '<div class="table-wrap"><table><thead><tr><th>Student</th><th>Device</th><th>Foreground App / URL Trace</th><th>State</th><th>Controls</th></tr></thead><tbody>' +
         (active.length ? active.map(d =>
           '<tr><td><strong>' + esc(d.student) + '</strong></td><td>' + esc(d.label) + '</td><td class="mono">' + esc(d.app) + '</td>' +
           '<td><span class="pill ' + (d.locked?'bad':'ok') + '">' + (d.locked?'Locked':'Active') + '</span></td>' +
@@ -1505,7 +1530,7 @@
       const ds = activeData();
       return '' +
       '<div class="card">' +
-        '<div class="card-head"><h2 class="card-title">Immutable Audit Logs</h2><button type="button" class="btn sm sec" onclick="exportCsv()">Export CSV</button></div>' +
+        '<div class="card-head"><h2 class="card-title">Immutable Audit &amp; Trace Logs</h2><button type="button" class="btn sm sec" onclick="exportCsv()">Export CSV</button></div>' +
         '<div class="table-wrap"><table><thead><tr><th>Event</th><th>Details</th><th>Time</th></tr></thead><tbody>' +
         (ds.activities.length ? ds.activities.map(a => '<tr><td><strong>' + esc(a.title) + '</strong></td><td>' + esc(a.detail) + '</td><td>' + esc(a.time) + '</td></tr>').join('')
           : '<tr><td colspan="3" style="text-align:center;color:#64748b">No audit logs recorded yet.</td></tr>') +
@@ -1525,24 +1550,42 @@
 
     function renderSystemConfig() {
       const ds = activeData();
+      const needsPaSql = isLiveMode() && !liveUserMeta.isPlatformAdmin && liveState.schools.length === 0;
+      const needsJoin = isLiveMode() && liveState.activeSchoolId && liveUserMeta.isPlatformAdmin && !liveUserMeta.isSchoolAdmin;
       return '' +
       '<div class="grid2">' +
         '<div class="card">' +
-          '<div class="card-head"><h2 class="card-title">Live Supabase Account Session</h2></div>' +
-          '<p style="font-size:13px;color:#475569">Sign in with your real Supabase user account (<span class="mono">' + esc(SB_URL) + '</span>) so all schools, tokens, users, PINs, and policies save directly to Postgres.</p>' +
+          '<div class="card-head">' +
+            '<h2 class="card-title">Supabase Connection &amp; Session</h2>' +
+            '<span class="pill ' + (isLiveMode() ? 'ok' : 'warn') + '">' + (isLiveMode() ? 'Connected' : 'Preview Mode') + '</span>' +
+          '</div>' +
+          (isLiveMode()
+            ? '<div style="font-size:13px;color:#334155;margin-bottom:12px">' +
+                'Signed in as <strong class="mono">' + esc(liveUserMeta.email) + '</strong> &middot; ' +
+                esc(liveUserMeta.isPlatformAdmin ? 'Platform Super Admin' : (liveUserMeta.isSchoolAdmin ? 'School Admin' : 'Authenticated')) +
+              '</div>' +
+              '<div style="display:flex;gap:8px;flex-wrap:wrap;margin-bottom:14px">' +
+                (needsJoin ? '<button type="button" class="btn sm green" onclick="joinSchoolAsAdmin(\'' + esc(liveState.activeSchoolId) + '\')">Join School as Admin</button>' : '') +
+                '<button type="button" class="btn sm sec" onclick="syncFromSupabase(\'Synced latest data from Supabase.\')">Refresh Data</button>' +
+                '<button type="button" class="btn sm" onclick="runDiagnostics()">Verify SQL &amp; Functions</button>' +
+                '<button type="button" class="btn sm red" onclick="signOutLive(\'Signed out of Live Supabase.\')">Sign Out</button>' +
+              '</div>'
+            : '<p style="font-size:13px;color:#475569">Sign in with your Supabase account (<span class="mono">' + esc(SB_URL) + '</span>) so schools, users, tokens, PINs, and policies save directly to Postgres.</p>') +
           '<form onsubmit="connectSupabase(event)" style="display:grid;gap:10px">' +
             '<div><label>Email</label><input id="live-em" type="email" value="' + esc(liveAuth.email || 'nassaaziharriet61@gmail.com') + '" required /></div>' +
             '<div><label>Password</label><input id="live-pw" type="password" placeholder="Enter your Supabase password" required /></div>' +
-            '<div style="display:flex;gap:8px;flex-wrap:wrap">' +
-              '<button type="submit" class="btn green">Connect Live Supabase</button>' +
-              (isLiveMode() ? '<button type="button" class="btn sec" onclick="runDiagnostics()">Verify SQL &amp; Functions</button>' : '') +
-              (isLiveMode() ? '<button type="button" class="btn red" onclick="signOutLive(\'Signed out of Live Supabase.\')">Disconnect</button>' : '') +
-            '</div>' +
+            '<button type="submit" class="btn green">' + (isLiveMode() ? 'Switch Supabase Account' : 'Connect Live Supabase') + '</button>' +
           '</form>' +
+          (needsPaSql ? '<div class="inline-note warn"><strong>First-time SQL setup:</strong> Run this once in Supabase SQL Editor so your account can create schools:<pre class="mono" style="margin:6px 0 0;white-space:pre-wrap;background:#fff;padding:8px;border-radius:6px">INSERT INTO public.platform_admins (user_id, email, display_name) VALUES (\'' + esc(liveUserMeta.id) + '\', \'' + esc(liveUserMeta.email) + '\', \'' + esc(liveAuth.name || 'Admin') + '\') ON CONFLICT (user_id) DO NOTHING;</pre></div>' : '') +
+          (liveDiagnostics ? '<div class="inline-note ok" style="background:#f8fafc;border-color:#dbe4f0;color:#0f172a">' +
+            '<strong>Supabase Live Verification:</strong>' +
+            (liveDiagnostics.running ? '<div style="margin-top:4px;color:#64748b">Checking Auth, SQL tables, and Edge Functions...</div>' :
+              '<div style="display:grid;gap:4px;margin-top:6px">' + liveDiagnostics.checks.map(c => '<div>' + (c.ok ? '&#9989;' : '&#10060;') + ' <strong>' + esc(c.label) + ':</strong> ' + esc(c.detail) + '</div>').join('') + '</div>') +
+          '</div>' : '') +
         '</div>' +
 
         '<div class="card">' +
-          '<div class="card-head"><h2 class="card-title">System Configuration</h2></div>' +
+          '<div class="card-head"><h2 class="card-title">Platform Configuration</h2></div>' +
           '<div style="display:grid;gap:10px;margin-top:12px">' +
             '<div><label>Login &amp; Access Control</label><input id="cfg-login" type="text" value="' + esc(ds.security.loginControl) + '" /></div>' +
             '<div><label>Backup Schedule</label><input id="cfg-bak" type="text" value="' + esc(ds.security.backupFrequency) + '" /></div>' +
@@ -1599,9 +1642,9 @@
       '<div class="card">' +
         '<h2 class="card-title" style="margin-bottom:10px">PROCA Live Supabase &amp; Android Setup Guide</h2>' +
         '<p style="font-size:13px;color:#475569;line-height:1.7">' +
-          '1. <strong>Connect Live Supabase:</strong> Open <strong>System Configuration</strong> and sign in with your Supabase email &amp; password so the green <strong>LIVE SUPABASE CONNECTED</strong> bar appears.<br/>' +
-          '2. <strong>Verify SQL &amp; Functions:</strong> Click <strong>Verify SQL &amp; Functions</strong> in the green bar to confirm your database tables, <span class="mono">platform_admins</span> row, and Edge Functions.<br/>' +
-          '3. <strong>Create Real Token &amp; Enroll APK:</strong> Set your Master Admin PIN, publish your policy, generate a real <span class="mono">proca_enr_...</span> token under <strong>Enrollment</strong>, and paste it into the Android APK.' +
+          '1. <strong>Connect Live Supabase:</strong> Open <strong>System Configuration</strong> to sign in, refresh, or verify SQL &amp; Edge Functions.<br/>' +
+          '2. <strong>Register Schools &amp; Users:</strong> Add a school in <strong>Schools &amp; Settings</strong>, then add Students, Teachers, or School Admins in <strong>Users &amp; Access</strong>.<br/>' +
+          '3. <strong>Configure Android &amp; Chrome:</strong> Set your Master Admin PIN in <strong>Security Settings</strong>, publish your Chrome &amp; App policy under <strong>Policies</strong>, create an enrollment token under <strong>Enrollment</strong>, and enter it in the <strong>Proca MDM</strong> Android app.' +
         '</p>' +
       '</div>';
     }
@@ -1626,7 +1669,54 @@
         notifications: renderNotifications,
         help: renderHelp
       };
-      document.getElementById('view-root').innerHTML = renderModeBanner() + (map[currentSection] || renderDashboard)();
+      document.getElementById('view-root').innerHTML = (map[currentSection] || renderDashboard)();
+    }
+
+    async function createSchoolRecord(name, tid, col) {
+      const baseSlug = name.toLowerCase().replace(/[^a-z0-9]+/g,'-').replace(/^-|-$/g,'') || ('school-' + Date.now());
+      let rows = null;
+      try {
+        rows = await sbFetch('/rest/v1/schools', {
+          method: 'POST',
+          headers: { 'Prefer': 'return=representation' },
+          body: JSON.stringify({ name, slug: baseSlug, entra_tenant_id: tid || null, is_active: true })
+        });
+      } catch (err) {
+        if (String(err.message).toLowerCase().includes('duplicate') || String(err.message).toLowerCase().includes('unique')) {
+          const uniqueSlug = baseSlug + '-' + Math.floor(100 + Math.random() * 900);
+          rows = await sbFetch('/rest/v1/schools', {
+            method: 'POST',
+            headers: { 'Prefer': 'return=representation' },
+            body: JSON.stringify({ name, slug: uniqueSlug, entra_tenant_id: tid || null, is_active: true })
+          });
+        } else {
+          throw err;
+        }
+      }
+      let created = Array.isArray(rows) ? rows[0] : rows;
+      if (!created || !created.id) {
+        const fetched = await sbFetch('/rest/v1/schools?name=eq.' + encodeURIComponent(name) + '&select=*&order=created_at.desc&limit=1').catch(() => []);
+        created = Array.isArray(fetched) ? fetched[0] : null;
+      }
+      if (created && created.id) {
+        await sbFetch('/rest/v1/school_branding?on_conflict=school_id', {
+          method: 'POST',
+          headers: { 'Prefer': 'resolution=merge-duplicates,return=minimal' },
+          body: JSON.stringify({
+            school_id: created.id,
+            primary_color: col || '#0F4C5C',
+            welcome_title: 'Welcome to ' + name,
+            tagline: 'Managed by Proca'
+          })
+        }).catch(() => {});
+        await sbFetch('/rest/v1/memberships?on_conflict=school_id,user_id', {
+          method: 'POST',
+          headers: { 'Prefer': 'resolution=merge-duplicates,return=minimal' },
+          body: JSON.stringify({ school_id: created.id, user_id: liveUserMeta.id, role: 'school_admin', is_active: true })
+        }).catch(() => {});
+        liveState.activeSchoolId = created.id;
+      }
+      return created;
     }
 
     async function addSchool(e) {
@@ -1634,36 +1724,26 @@
       const name = document.getElementById('ns-name').value.trim();
       const tid = document.getElementById('ns-tid').value.trim();
       const col = document.getElementById('ns-col').value;
-      const slug = name.toLowerCase().replace(/[^a-z0-9]+/g,'-').replace(/^-|-$/g,'') || ('school-' + Date.now());
+      const btn = document.getElementById('ns-btn');
       if (isLiveMode()) {
+        lastSchoolActionNote = null;
+        if (btn) { btn.disabled = true; btn.textContent = 'Registering...'; }
         try {
-          const rows = await sbFetch('/rest/v1/schools', {
-            method: 'POST',
-            headers: { 'Prefer': 'return=representation' },
-            body: JSON.stringify({ name, slug, entra_tenant_id: tid || null, is_active: true })
-          });
-          const created = Array.isArray(rows) ? rows[0] : rows;
-          if (created && created.id) {
-            await sbFetch('/rest/v1/school_branding?school_id=eq.' + created.id, {
-              method: 'PATCH',
-              body: JSON.stringify({ primary_color: col })
-            }).catch(() => {});
-            await sbFetch('/rest/v1/memberships?on_conflict=school_id,user_id', {
-              method: 'POST',
-              headers: { 'Prefer': 'resolution=merge-duplicates,return=minimal' },
-              body: JSON.stringify({ school_id: created.id, user_id: liveUserMeta.id, role: 'school_admin', is_active: true })
-            }).catch(() => {});
-            liveState.activeSchoolId = created.id;
-          }
+          const created = await createSchoolRecord(name, tid, col);
+          lastSchoolActionNote = { type: 'ok', text: 'School registered & selected in Supabase: ' + (created?.name || name) };
           await syncFromSupabase('School saved in Supabase: ' + name);
         } catch (err) {
+          lastSchoolActionNote = { type: 'err', text: 'Could not register school: ' + err.message + '. Check that your user is in public.platform_admins (via System Configuration -> Verify SQL & Functions).' };
           showToast('Supabase error: ' + err.message);
+          render();
         }
         return;
       }
       const id = 'sch-' + Date.now();
+      const slug = name.toLowerCase().replace(/[^a-z0-9]+/g,'-').replace(/^-|-$/g,'') || ('school-' + Date.now());
       state.schools.unshift({ id, name, slug, entraTid: tid || '00000000-0000-0000-0000-000000000000', primaryColor: col, secondaryColor: '#1E293B', accentColor: '#38BDF8', welcomeTitle: 'Welcome to ' + name, tagline: 'Managed by Proca', status: 'Active' });
       state.activeSchoolId = id;
+      lastSchoolActionNote = { type: 'ok', text: 'Registered ' + name + ' (Preview Mode)' };
       addActivity('#2563eb', 'School registered', name);
       persist('Registered ' + name);
     }
@@ -1685,9 +1765,11 @@
             method: 'PATCH',
             body: JSON.stringify({ name, entra_tenant_id: entraTid || null })
           });
-          await sbFetch('/rest/v1/school_branding?school_id=eq.' + s.id, {
-            method: 'PATCH',
+          await sbFetch('/rest/v1/school_branding?on_conflict=school_id', {
+            method: 'POST',
+            headers: { 'Prefer': 'resolution=merge-duplicates,return=minimal' },
             body: JSON.stringify({
+              school_id: s.id,
               welcome_title: welcomeTitle,
               tagline,
               primary_color: primaryColor,
@@ -1714,68 +1796,155 @@
       const password = (document.getElementById('nu-pass')?.value || '').trim();
       const role = document.getElementById('nu-role').value;
       const classOrLab = document.getElementById('nu-class').value.trim();
+      const schoolSelectEl = document.getElementById('nu-school');
+      const newSchoolEl = document.getElementById('nu-school-new');
 
       if (isLiveMode()) {
-        const sid = liveState.activeSchoolId;
-        if (!sid) return showToast('Select or register a school first.');
-        lastUserActionNote = '';
+        const btn = document.getElementById('nu-btn');
+        if (btn) { btn.disabled = true; btn.textContent = 'Saving to Supabase...'; }
+        lastUserActionNote = null;
         try {
-          let targetUserId = null;
-          if (password) {
+          let sid = schoolSelectEl ? schoolSelectEl.value : liveState.activeSchoolId;
+          if (!sid && newSchoolEl && newSchoolEl.value.trim()) {
+            const created = await createSchoolRecord(newSchoolEl.value.trim(), '', '#0F4C5C');
+            sid = created?.id || liveState.activeSchoolId;
+          }
+          if (!sid) {
+            lastUserActionNote = { type: 'err', text: 'Please register or select a school first in Schools & Settings.' };
+            render();
+            return showToast('Register or select a school first.');
+          }
+          liveState.activeSchoolId = sid;
+
+          let resolvedId = null;
+          let userJwt = null;
+
+          // 1. Check if assigning the currently signed-in user
+          if (email.toLowerCase() === String(liveUserMeta.email || '').toLowerCase() && liveUserMeta.id) {
+            resolvedId = liveUserMeta.id;
+            await sbFetch('/rest/v1/profiles?on_conflict=id', {
+              method: 'POST',
+              headers: { 'Prefer': 'resolution=merge-duplicates,return=minimal' },
+              body: JSON.stringify({ id: resolvedId, email, full_name: name })
+            }).catch(() => {});
+          }
+
+          // 2. Look up existing profile by email
+          if (!resolvedId) {
+            const profs = await sbFetch('/rest/v1/profiles?email=ilike.' + encodeURIComponent(email) + '&select=id,email').catch(() => []);
+            if (Array.isArray(profs) && profs[0] && profs[0].id) {
+              resolvedId = profs[0].id;
+            }
+          }
+
+          // 3. If not found in profiles yet, create or resolve via Edge Function / Auth Signup / Auth Password check
+          if (!resolvedId) {
+            if (!password) {
+              lastUserActionNote = { type: 'err', text: 'No existing Supabase profile found for ' + email + '. Enter a password (min 6 chars) to create their Supabase account.' };
+              render();
+              return showToast('Password required for new user.');
+            }
+
+            // Try optional admin-create-user Edge Function first
+            const efRes = await fetch(SB_URL + '/functions/v1/admin-create-user', {
+              method: 'POST',
+              headers: { 'apikey': SB_ANON, 'Authorization': 'Bearer ' + liveAuth.accessToken, 'Content-Type': 'application/json' },
+              body: JSON.stringify({ email, password, full_name: name, school_id: sid, role, class_or_lab: classOrLab })
+            }).catch(() => null);
+
+            if (efRes && efRes.ok) {
+              const efData = await efRes.json().catch(() => ({}));
+              lastUserActionNote = { type: 'ok', text: 'Created & assigned ' + email + ' as ' + role + ' via Supabase Edge Function!' };
+              await syncFromSupabase('Added ' + email + ' (' + role + ') in Supabase.');
+              return;
+            }
+
+            // Fallback to /auth/v1/signup
             const signRes = await fetch(SB_URL + '/auth/v1/signup', {
               method: 'POST',
               headers: { 'apikey': SB_ANON, 'Content-Type': 'application/json' },
-              body: JSON.stringify({ email, password, data: { full_name: name } })
+              body: JSON.stringify({ email, password, data: { full_name: name, role, class_or_lab: classOrLab } })
             });
             const signData = await signRes.json().catch(() => ({}));
-            if (!signRes.ok) throw new Error(signData.msg || signData.error_description || 'Supabase signup failed');
-            if (signData.user && signData.user.id) {
-              targetUserId = signData.user.id;
-              if (signData.access_token) {
-                await fetch(SB_URL + '/rest/v1/profiles?on_conflict=id', {
+
+            if (!signRes.ok) {
+              const errTxt = String(signData.msg || signData.error_description || signData.message || '');
+              if (errTxt.toLowerCase().includes('already')) {
+                // Existing Auth user whose profile row wasn't readable/created yet: try token lookup with given password
+                const tokRes = await fetch(SB_URL + '/auth/v1/token?grant_type=password', {
                   method: 'POST',
-                  headers: {
-                    'apikey': SB_ANON,
-                    'Authorization': 'Bearer ' + signData.access_token,
-                    'Content-Type': 'application/json',
-                    'Prefer': 'resolution=merge-duplicates,return=minimal'
-                  },
-                  body: JSON.stringify({ id: targetUserId, email, full_name: name })
-                }).catch(() => {});
+                  headers: { 'apikey': SB_ANON, 'Content-Type': 'application/json' },
+                  body: JSON.stringify({ email, password })
+                });
+                const tokData = await tokRes.json().catch(() => ({}));
+                if (tokRes.ok && tokData.user && tokData.user.id) {
+                  resolvedId = tokData.user.id;
+                  userJwt = tokData.access_token;
+                } else {
+                  throw new Error('User ' + email + ' is already registered in Supabase Auth. Leave Password blank if their profile exists, or use their existing password.');
+                }
               } else {
-                lastUserActionNote = 'Created Supabase Auth user for ' + email + '. Note: Supabase has email confirmation turned ON — check inbox or confirm the user in Supabase Dashboard -> Authentication -> Users, then click Assign.';
+                throw new Error(errTxt || 'Supabase signup failed');
               }
+            } else if (signData.user && signData.user.id) {
+              resolvedId = signData.user.id;
+              userJwt = signData.access_token || null;
             }
           }
-          const profs = await sbFetch('/rest/v1/profiles?email=ilike.' + encodeURIComponent(email) + '&select=id,email').catch(() => []);
-          const resolvedId = (profs && profs[0] && profs[0].id) || targetUserId;
+
           if (!resolvedId) {
-            lastUserActionNote = 'No existing profile found for ' + email + '. Enter a password above to register them, or have them sign in once via Microsoft 365.';
-            render();
-            return showToast('User not found in profiles yet.');
+            throw new Error('Could not resolve Supabase user ID for ' + email);
           }
+
+          // 4. Ensure profiles row exists
+          const profileBody = JSON.stringify({ id: resolvedId, email, full_name: name });
+          if (userJwt) {
+            await fetch(SB_URL + '/rest/v1/profiles?on_conflict=id', {
+              method: 'POST',
+              headers: {
+                'apikey': SB_ANON,
+                'Authorization': 'Bearer ' + userJwt,
+                'Content-Type': 'application/json',
+                'Prefer': 'resolution=merge-duplicates,return=minimal'
+              },
+              body: profileBody
+            }).catch(() => {});
+          } else {
+            await sbFetch('/rest/v1/profiles?on_conflict=id', {
+              method: 'POST',
+              headers: { 'Prefer': 'resolution=merge-duplicates,return=minimal' },
+              body: profileBody
+            }).catch(() => {});
+          }
+
+          // 5. Assign membership in target school
           await sbFetch('/rest/v1/memberships?on_conflict=school_id,user_id', {
             method: 'POST',
             headers: { 'Prefer': 'resolution=merge-duplicates,return=minimal' },
             body: JSON.stringify({ school_id: sid, user_id: resolvedId, role, is_active: true })
           }).catch((memErr) => {
-            if (!lastUserActionNote) {
-              lastUserActionNote = 'Supabase Auth account created, but profile row is waiting until user confirms email or signs in once (' + memErr.message + ').';
+            if (!userJwt && password) {
+              throw new Error('Account created in Supabase Auth for ' + email + ', but Supabase "Confirm Email" is ON so their profile row is pending confirmation. Confirm them in Supabase Dashboard -> Authentication -> Users (or turn off Confirm Email), then click Create/Assign again without password. (' + memErr.message + ')');
             }
             throw memErr;
           });
-          lastUserActionNote = 'Confirmed in Supabase: ' + email + ' assigned as ' + role + '.';
+
+          const schoolObj = liveState.schools.find(x => x.id === sid);
+          lastUserActionNote = { type: 'ok', text: 'Confirmed in Supabase: ' + name + ' (' + email + ') assigned as ' + role + ' in ' + (schoolObj ? schoolObj.name : 'selected school') + '.' };
           await syncFromSupabase('Added ' + email + ' (' + role + ') in Supabase.');
         } catch (err) {
+          lastUserActionNote = { type: 'err', text: err.message };
           showToast(err.message);
           render();
         }
         return;
       }
 
-      state.users.unshift({ id: 'u-' + Date.now(), schoolId: state.activeSchoolId, name, email, role, classOrLab, status: 'Active' });
+      const sid = schoolSelectEl ? schoolSelectEl.value : state.activeSchoolId;
+      state.users.unshift({ id: 'u-' + Date.now(), schoolId: sid, name, email, role, classOrLab, status: 'Active' });
+      lastUserActionNote = { type: 'ok', text: 'Added ' + name + ' (' + role + ') in Preview Mode.' };
       addActivity('#7c3aed', 'New user added', role + ' ' + name);
-      persist('Added ' + name + ' (' + role + ') in Preview Mode');
+      persist('Added ' + name + ' (' + role + ')');
     }
 
     async function toggleUserStatus(id) {
@@ -1848,7 +2017,7 @@
             method: 'POST',
             body: JSON.stringify({ device_ids: [id], command_type: type, payload: {} })
           });
-          await syncFromSupabase('Sent real signed command ' + type + ' via Supabase.');
+          await syncFromSupabase('Sent signed command ' + type + ' via Supabase.');
         } catch (err) {
           showToast('Command failed: ' + err.message);
         }
@@ -1916,7 +2085,8 @@
         }
         return;
       }
-      const code = 'PROCA-' + Math.random().toString(36).slice(2,6).toUpperCase() + '-' + Math.random().toString(36).slice(2,6).toUpperCase();
+      const code = 'proca_enr_' + Math.random().toString(36).slice(2,8).toUpperCase();
+      lastGeneratedToken = { token: code };
       state.tokens.unshift({ code, schoolId: state.activeSchoolId, lab, uses: '0 / ' + max, expires: 'In 72h' });
       addActivity('#22c55e', 'Token generated', code);
       persist('Generated preview token ' + code);
@@ -1937,6 +2107,7 @@
       const scope = document.getElementById('pol-scope').value;
       const mode = document.getElementById('pol-mode').value;
       const leaseDays = Number(document.getElementById('pol-lease').value) || 7;
+      const chromeHome = (document.getElementById('pol-home')?.value || '').trim();
       const allowedText = document.getElementById('pol-allow').value;
       const blockedText = document.getElementById('pol-block').value;
       const cblockText = document.getElementById('pol-cblock').value;
@@ -1960,10 +2131,11 @@
                 browser_signin: 0,
                 sync_disabled: true,
                 incognito_mode_availability: 1,
+                allow_deleting_browser_history: false,
                 password_manager_enabled: false,
                 url_blocklist: lines(cblockText),
                 url_allowlist: lines(callowText),
-                homepage_location: ''
+                homepage_location: chromeHome
               },
               restrictions: {
                 admin_exit_enabled: adminExit,
@@ -1990,6 +2162,7 @@
       state.policy.scope = scope;
       state.policy.mode = mode;
       state.policy.leaseDays = leaseDays;
+      state.policy.chromeHomepage = chromeHome;
       state.policy.allowedPackages = allowedText;
       state.policy.blockedPackages = blockedText;
       state.policy.chromeBlocklist = cblockText;
@@ -2051,7 +2224,7 @@
             method: 'POST',
             body: JSON.stringify({ school_id: liveState.activeSchoolId, pin })
           });
-          await syncFromSupabase('Master PIN saved in Supabase! Now click Publish Policy.');
+          await syncFromSupabase('Master PIN saved in Supabase!');
         } catch (err) {
           showToast('Master PIN update failed: ' + err.message);
         }
@@ -2138,7 +2311,7 @@
           name: (data.user?.user_metadata?.full_name) || email.split('@')[0],
           role: 'Live Supabase'
         };
-        localStorage.setItem(AUTH_KEY, JSON.stringify(liveAuth));
+        safeStorage.setItem(AUTH_KEY, JSON.stringify(liveAuth));
         await syncFromSupabase('Connected to Live Supabase as ' + email);
       } catch (err) {
         showToast('Supabase sign-in failed: ' + err.message);
